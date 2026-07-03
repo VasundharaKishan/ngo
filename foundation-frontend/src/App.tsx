@@ -5,14 +5,18 @@ import Layout from './components/Layout';
 import AdminLayout from './components/AdminLayout';
 import ConfigLoader from './components/ConfigLoader';
 import ErrorBoundary from './components/ErrorBoundary';
-import { useSiteName } from './contexts/ConfigContext';
+import { useSiteName } from './contexts/useConfig';
 import { trackPageView } from './utils/analytics';
 
 // Lazy load all pages for code splitting
-const Home = lazy(() => import('./pages/Home'));
+// Home is the landing route — importing it statically removes a serial
+// network hop (entry JS → home chunk) from the mobile LCP critical path.
+// All other routes stay lazy.
+import Home from './pages/Home';
 const CampaignList = lazy(() => import('./pages/CampaignList'));
 const CampaignDetail = lazy(() => import('./pages/CampaignDetail'));
 const DonationForm = lazy(() => import('./pages/DonationForm'));
+const DonateRedirect = lazy(() => import('./pages/DonateRedirect'));
 const Success = lazy(() => import('./pages/Success'));
 const Cancel = lazy(() => import('./pages/Cancel'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -125,6 +129,7 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/campaigns" element={<CampaignList />} />
               <Route path="/campaigns/:id" element={<CampaignDetail />} />
+              <Route path="/donate" element={<DonateRedirect />} />
               <Route path="/donate/:campaignId" element={<DonationForm />} />
               <Route path="/donate/success" element={<Success />} />
               <Route path="/donate/cancel" element={<Cancel />} />

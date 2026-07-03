@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Layout from './Layout';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useConfig: () => ({ config: {}, loading: false, error: null, refetch: () => {} }),
   useSiteName: () => 'Yugal Savitri Seva',
   useSiteLogo: () => '',

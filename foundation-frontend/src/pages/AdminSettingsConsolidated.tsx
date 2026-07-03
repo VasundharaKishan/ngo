@@ -1,17 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import type { TabType, TabRef } from './settings/types';
 import GeneralSettingsTab from './settings/GeneralSettingsTab';
 import ContactSettingsTab from './settings/ContactSettingsTab';
 import FooterSettingsTab from './settings/FooterSettingsTab';
-import BannerSettingsTab from './settings/BannerSettingsTab';
 import LegalRegistrationTab from './settings/LegalRegistrationTab';
 import {
   RiSettings3Line,
   RiPhoneLine,
   RiLayoutBottomLine,
-  RiGlobalLine,
   RiShieldCheckLine
 } from 'react-icons/ri';
 import './AdminSettingsConsolidated.css';
@@ -25,7 +23,6 @@ export default function AdminSettingsConsolidated() {
   const generalRef = useRef<TabRef>(null);
   const contactRef = useRef<TabRef>(null);
   const footerRef = useRef<TabRef>(null);
-  const bannerRef = useRef<TabRef>(null);
   const legalRef = useRef<TabRef>(null);
 
   useEffect(() => {
@@ -47,9 +44,6 @@ export default function AdminSettingsConsolidated() {
           break;
         case 'footer':
           await footerRef.current?.save();
-          break;
-        case 'banner':
-          await bannerRef.current?.save();
           break;
         case 'legal':
           await legalRef.current?.save();
@@ -94,14 +88,6 @@ export default function AdminSettingsConsolidated() {
           <span>Footer</span>
         </button>
         <button
-          className={`tab-button ${activeTab === 'banner' ? 'active' : ''}`}
-          onClick={() => setActiveTab('banner')}
-          data-testid="settings-tab-banner"
-        >
-          <RiGlobalLine className="tab-icon" />
-          <span>Banner</span>
-        </button>
-        <button
           className={`tab-button ${activeTab === 'legal' ? 'active' : ''}`}
           onClick={() => setActiveTab('legal')}
           data-testid="settings-tab-legal"
@@ -116,7 +102,6 @@ export default function AdminSettingsConsolidated() {
         {activeTab === 'general' && <GeneralSettingsTab ref={generalRef} showToast={showToast} />}
         {activeTab === 'contact' && <ContactSettingsTab ref={contactRef} showToast={showToast} />}
         {activeTab === 'footer' && <FooterSettingsTab ref={footerRef} showToast={showToast} />}
-        {activeTab === 'banner' && <BannerSettingsTab ref={bannerRef} showToast={showToast} />}
         {activeTab === 'legal' && <LegalRegistrationTab ref={legalRef} showToast={showToast} />}
       </div>
 

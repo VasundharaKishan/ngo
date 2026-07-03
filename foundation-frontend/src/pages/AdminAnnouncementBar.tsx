@@ -8,11 +8,11 @@
  * The API returns a {@code publiclyVisible} flag (server evaluates enabled + window) so
  * we show an accurate "live right now" banner without re-implementing the window math here.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../api';
 import { authFetch } from '../utils/auth';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import logger from '../utils/logger';
 import './AdminAnnouncementBar.css';
 
@@ -73,12 +73,45 @@ function localInputToIso(local: string): string | null {
   return d.toISOString();
 }
 
+async function fetchAnnouncementBar(): Promise<AnnouncementBar> {
+  const res = await authFetch(`${API_BASE_URL}/admin/announcement-bar`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
 export default function AdminAnnouncementBar() {
   const navigate = useNavigate();
   const showToast = useToast();
   const [bar, setBar] = useState<AnnouncementBar>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Promise-chain loader: all setState happens in async callbacks so the mount
+  // effect performs no synchronous setState (loading already starts true).
+  const load = useCallback(() => {
+    return fetchAnnouncementBar()
+      .then((data) => {
+        setBar({
+          ...data,
+          iconEmoji: data.iconEmoji ?? '',
+          linkUrl: data.linkUrl ?? '',
+          linkLabel: data.linkLabel ?? '',
+        });
+      })
+      .catch((error) => {
+        logger.error('AdminAnnouncementBar', 'Failed to load', error);
+        showToast('Failed to load announcement bar', 'error');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [showToast]);
+
+  // Event-handler variant: shows the loading screen while refetching.
+  const reload = useCallback(() => {
+    setLoading(true);
+    return load();
+  }, [load]);
 
   useEffect(() => {
     const user = localStorage.getItem('adminUser');
@@ -89,26 +122,6 @@ export default function AdminAnnouncementBar() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate]);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const res = await authFetch(`${API_BASE_URL}/admin/announcement-bar`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: AnnouncementBar = await res.json();
-      setBar({
-        ...data,
-        iconEmoji: data.iconEmoji ?? '',
-        linkUrl: data.linkUrl ?? '',
-        linkLabel: data.linkLabel ?? '',
-      });
-    } catch (error) {
-      logger.error('AdminAnnouncementBar', 'Failed to load', error);
-      showToast('Failed to load announcement bar', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const setField = <K extends keyof AnnouncementBar>(key: K, value: AnnouncementBar[K]) => {
     setBar((prev) => ({ ...prev, [key]: value }));
@@ -159,7 +172,7 @@ export default function AdminAnnouncementBar() {
         throw new Error(err || `HTTP ${res.status}`);
       }
       showToast('Announcement bar saved', 'success');
-      await load();
+      await reload();
     } catch (error) {
       logger.error('AdminAnnouncementBar', 'Save failed', error);
       showToast(error instanceof Error ? error.message : 'Save failed', 'error');

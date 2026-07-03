@@ -16,7 +16,7 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useConfig: () => ({ config: {}, loading: false, error: null, refetch: () => {} }),
   useSiteName: () => 'Test Site',
   useSiteLogo: () => '',

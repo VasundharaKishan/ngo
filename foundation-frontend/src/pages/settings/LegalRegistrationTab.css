@@ -127,3 +127,18 @@
     columns: 1;
   }
 }
+
+.legal-reg-tab .checkbox-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.legal-reg-tab .checkbox-inline input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--color-saffron-500, #f59e0b);
+  cursor: pointer;
+}

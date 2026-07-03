@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NotFound from './NotFound';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: () => 'Test Foundation',
   useConfig: () => ({ config: {}, loading: false, refetch: vi.fn() }),
 }));

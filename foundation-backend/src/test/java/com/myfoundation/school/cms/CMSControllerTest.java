@@ -38,20 +38,12 @@ class CMSControllerTest {
     private HomepageStatRepository homepageStatRepository;
 
     @Autowired
-    private SocialMediaRepository socialMediaRepository;
-
-    @Autowired
-    private CarouselImageRepository carouselImageRepository;
-
-    @Autowired
     private CMSContentRepository cmsContentRepository;
 
     @BeforeEach
     void setUp() {
         testimonialRepository.deleteAll();
         homepageStatRepository.deleteAll();
-        socialMediaRepository.deleteAll();
-        carouselImageRepository.deleteAll();
         cmsContentRepository.deleteAll();
     }
 
@@ -75,28 +67,6 @@ class CMSControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].statLabel", is("Students")));
-    }
-
-    @Test
-    void getSocialMedia() throws Exception {
-        socialMediaRepository.save(SocialMedia.builder()
-                .platform("Facebook").url("https://facebook.com").icon("facebook").displayOrder(1).active(true).build());
-
-        mockMvc.perform(get("/api/cms/social-media"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].platform", is("Facebook")));
-    }
-
-    @Test
-    void getCarouselImages() throws Exception {
-        carouselImageRepository.save(CarouselImage.builder()
-                .imageUrl("https://example.com/img.jpg").altText("Image").displayOrder(1).active(true).build());
-
-        mockMvc.perform(get("/api/cms/carousel"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].imageUrl", is("https://example.com/img.jpg")));
     }
 
     @Test

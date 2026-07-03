@@ -25,6 +25,15 @@ const ALLOWED_ATTR = [
   'class', 'id',                        // styling hooks
 ];
 
+// DOMPurify allows `target` through but does not add `rel` protection itself.
+// Without this, CMS-authored target="_blank" links enable reverse tabnabbing
+// (the opened page can navigate the opener via window.opener).
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.tagName === 'A' && node.getAttribute('target')) {
+    node.setAttribute('rel', 'noopener noreferrer');
+  }
+});
+
 export function sanitizeHtml(dirty: string): string {
   return DOMPurify.sanitize(dirty, {
     ALLOWED_TAGS,

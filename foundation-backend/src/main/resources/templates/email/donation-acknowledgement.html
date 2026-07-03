@@ -145,6 +145,14 @@
                 <p style="margin: 10px 0 0 0;">This serves as your official donation receipt. Please save it for tax purposes if applicable.</p>
             </div>
 
+            <div th:if="${receiptUrl != null and !#strings.isEmpty(receiptUrl)}" style="text-align: center; margin: 24px 0;">
+                <a th:href="${receiptUrl}"
+                   style="display: inline-block; background-color: #667eea; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600;">
+                    Download PDF Receipt
+                </a>
+                <p style="margin: 10px 0 0 0; color: #6b7280; font-size: 12px;">This download link is valid for 72 hours.</p>
+            </div>
+
             <p>Your donation will be used to support our programs and initiatives. We will keep you updated on the impact of your contribution.</p>
 
             <p style="margin-top: 30px;">

@@ -8,6 +8,7 @@
  * this is what keeps financial disclosure claims invisible pre-registration.
  */
 import { useMoneyAllocations } from '../../hooks/useMoneyAllocations';
+import { useTranslation } from 'react-i18next';
 import './MoneyAllocationSection.css';
 
 interface MoneyAllocationSectionConfig {
@@ -16,6 +17,7 @@ interface MoneyAllocationSectionConfig {
 }
 
 export default function MoneyAllocationSection({ config }: { config: MoneyAllocationSectionConfig }) {
+  const { t } = useTranslation();
   const { loading, allocations } = useMoneyAllocations();
 
   // Explicitly avoid any fallback: if the API is down or the block is gated by
@@ -23,7 +25,7 @@ export default function MoneyAllocationSection({ config }: { config: MoneyAlloca
   if (loading) return null;
   if (!allocations || allocations.length === 0) return null;
 
-  const title = config.title && config.title.trim() ? config.title : 'Where your donation goes';
+  const title = config.title && config.title.trim() ? config.title : t('sections.allocationTitle');
   const subtitle = config.subtitle && config.subtitle.trim() ? config.subtitle : null;
 
   // Display percentages scaled against the max so that a partial set (e.g. summing

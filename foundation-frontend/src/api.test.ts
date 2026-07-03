@@ -119,27 +119,40 @@ describe('api.ts public functions', () => {
     });
   });
 
-  describe('api.createStripeSession', () => {
+  describe('api.createCheckout', () => {
     it('posts donation request and returns checkout session', async () => {
-      const sessionResponse = { sessionUrl: 'https://checkout.stripe.com/pay/cs_test_123' };
+      const sessionResponse = { provider: 'STRIPE', sessionId: 'cs_test_123', url: 'https://checkout.stripe.com/pay/cs_test_123' };
       global.fetch = vi.fn().mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve(sessionResponse),
       } as Response);
 
       const request = { amount: 1000, currency: 'usd', campaignId: 'camp1', donorName: 'Alice', donorEmail: 'a@b.com' };
-      const result = await api.createStripeSession(request);
+      const result = await api.createCheckout(request);
       expect(result).toEqual(sessionResponse);
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/donations/stripe/create'),
+        expect.stringContaining('/donations/checkout'),
         expect.objectContaining({ method: 'POST' })
       );
     });
 
-    it('throws on failure', async () => {
-      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false } as Response);
+    it('surfaces the backend error message on failure', async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ message: 'Minimum donation amount is 50.00 INR' }),
+      } as Response);
       await expect(
-        api.createStripeSession({ amount: 500, currency: 'usd', campaignId: 'c1' })
+        api.createCheckout({ amount: 500, currency: 'inr', campaignId: 'c1' })
+      ).rejects.toThrow('Minimum donation amount is 50.00 INR');
+    });
+
+    it('falls back to a generic error when the body is not JSON', async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.reject(new Error('not json')),
+      } as Response);
+      await expect(
+        api.createCheckout({ amount: 500, currency: 'usd', campaignId: 'c1' })
       ).rejects.toThrow('Failed to create checkout session');
     });
   });

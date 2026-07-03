@@ -56,12 +56,12 @@ class DonationEmailTest {
                 .createdAt(Instant.now())
                 .build();
 
-        when(donationRepository.findById(donationId)).thenReturn(Optional.of(donation));
+        when(donationRepository.findByIdForUpdate(donationId)).thenReturn(Optional.of(donation));
         when(donationRepository.save(any(Donation.class))).thenReturn(donation);
         
         // Mock email service to not throw exceptions
         doNothing().when(emailService).sendDonationAcknowledgement(
-                anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString()
+                anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString(), any()
         );
         doNothing().when(emailService).sendDonationNotificationToAdmin(
                 anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString()
@@ -84,7 +84,8 @@ class DonationEmailTest {
                 eq("usd"),
                 eq("Test Campaign"),
                 eq(donationId),
-                anyString()
+                anyString(),
+                any()
         );
         
         // Verify admin notification email was sent
@@ -121,13 +122,13 @@ class DonationEmailTest {
                 .createdAt(Instant.now())
                 .build();
 
-        when(donationRepository.findById(donationId)).thenReturn(Optional.of(donation));
+        when(donationRepository.findByIdForUpdate(donationId)).thenReturn(Optional.of(donation));
         when(donationRepository.save(any(Donation.class))).thenReturn(donation);
         
         // Mock email service to throw exception
         doThrow(new RuntimeException("Email service unavailable"))
                 .when(emailService).sendDonationAcknowledgement(
-                        anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString()
+                        anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString(), any()
                 );
 
         // Act - should not throw exception even if email fails
@@ -162,7 +163,7 @@ class DonationEmailTest {
                 .createdAt(Instant.now())
                 .build();
 
-        when(donationRepository.findById(donationId)).thenReturn(Optional.of(donation));
+        when(donationRepository.findByIdForUpdate(donationId)).thenReturn(Optional.of(donation));
 
         // Act
         donationService.markDonationSuccessFromStripe(donationId, paymentIntentId);
@@ -172,7 +173,7 @@ class DonationEmailTest {
         
         // Assert - emails should not be sent (idempotency)
         verify(emailService, never()).sendDonationAcknowledgement(
-                anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString()
+                anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString(), any()
         );
         verify(emailService, never()).sendDonationNotificationToAdmin(
                 anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString()
@@ -196,11 +197,11 @@ class DonationEmailTest {
                 .createdAt(Instant.now())
                 .build();
 
-        when(donationRepository.findById(donationId)).thenReturn(Optional.of(donation));
+        when(donationRepository.findByIdForUpdate(donationId)).thenReturn(Optional.of(donation));
         when(donationRepository.save(any(Donation.class))).thenReturn(donation);
         
         doNothing().when(emailService).sendDonationAcknowledgement(
-                anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString()
+                anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString(), any()
         );
         doNothing().when(emailService).sendDonationNotificationToAdmin(
                 anyString(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString()
@@ -217,7 +218,8 @@ class DonationEmailTest {
                 eq("usd"),
                 eq("General Donation"),
                 eq(donationId),
-                anyString()
+                anyString(),
+                any()
         );
     }
 }

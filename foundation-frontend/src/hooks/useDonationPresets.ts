@@ -59,10 +59,8 @@ export function useDonationPresets(): DonationPresetsState {
   );
 
   useEffect(() => {
-    if (cached !== undefined) {
-      setState({ loading: false, data: cached });
-      return;
-    }
+    // fetchPresets() resolves cached values in a microtask, so the module cache
+    // is honoured without a sync setState in the effect body.
     let mounted = true;
     fetchPresets().then((data) => {
       if (mounted) setState({ loading: false, data });

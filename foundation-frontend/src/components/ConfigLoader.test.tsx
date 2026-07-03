@@ -4,7 +4,7 @@ import ConfigLoader from './ConfigLoader';
 
 let mockState = { loading: false, error: null as any };
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useConfig: () => mockState,
 }));
 

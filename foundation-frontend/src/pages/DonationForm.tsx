@@ -1,13 +1,16 @@
 import { useEffect, useState, useRef, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
 import { api, type Campaign } from '../api';
-import { useSiteName, useSiteLogo } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo } from '../contexts/useConfig';
 import { getCurrencySymbol, amountToCents, centsToAmount } from '../utils/currency';
 import { isValidEmail, isEmpty } from '../utils/validators';
 import { DONATION } from '../config/constants';
 import { useDonationPresets } from '../hooks/useDonationPresets';
+import { useRegistrationInfo } from '../hooks/useRegistrationInfo';
+import { openCashfreeCheckout } from '../utils/cashfree';
+import { detectDefaultCurrency } from '../utils/localeCurrency';
 import { trackEvent } from '../utils/analytics';
 import './DonationForm.css';
 
@@ -17,8 +20,14 @@ type DonationStep = 'amount' | 'personal' | 'payment';
 export default function DonationForm() {
   const { t } = useTranslation();
   const { campaignId } = useParams<{ campaignId: string }>();
+  const [searchParams] = useSearchParams();
   const siteName = useSiteName();
   const logoUrl = useSiteLogo();
+  const registration = useRegistrationInfo();
+  // Foreign-currency gate: an India-registered trust may only accept INR until FCRA
+  // is active; entities elsewhere can disable the gate in admin. The backend computes
+  // the combined flag. Fail closed while the registration info loads.
+  const foreignCurrencyOpen = registration?.foreignCurrencyEnabled === true;
 
   // Preset amounts come from the admin-managed list; fall back to the hardcoded
   // defaults so the form is never empty if the API is briefly unavailable.
@@ -33,15 +42,26 @@ export default function DonationForm() {
     donationPresets?.defaultAmountMinorUnits ??
     (presetAmounts.includes(DONATION.DEFAULT_AMOUNT) ? DONATION.DEFAULT_AMOUNT : presetAmounts[0] ?? DONATION.DEFAULT_AMOUNT);
 
+  // Amount preselected via ?amount=<minor units> (e.g. from the homepage panel).
+  const amountParam = (() => {
+    const raw = Number(searchParams.get('amount'));
+    return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : null;
+  })();
+
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [currentStep, setCurrentStep] = useState<DonationStep>('amount');
   // frequency toggle removed — monthly recurring not yet supported by backend
-  const [amount, setAmount] = useState<number>(defaultAmount);
-  const [amountDirty, setAmountDirty] = useState(false);
+  const [amount, setAmount] = useState<number>(amountParam ?? defaultAmount);
+  const [amountDirty, setAmountDirty] = useState(amountParam !== null);
   const [currency, setCurrency] = useState<string>(DONATION.CURRENCY.toLowerCase());
+  // Locale-based default (India → INR, elsewhere → USD), computed once per mount.
+  const [localeDefaultCurrency] = useState(detectDefaultCurrency);
+  const [currencyDirty, setCurrencyDirty] = useState(false);
+  const [showAllCurrencies, setShowAllCurrencies] = useState(false);
   const [customAmount, setCustomAmount] = useState('');
   const [donorName, setDonorName] = useState('');
   const [donorEmail, setDonorEmail] = useState('');
+  const [donorPhone, setDonorPhone] = useState('');
   const [anonymous, setAnonymous] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -57,6 +77,36 @@ export default function DonationForm() {
     }
   }, [campaignId]);
 
+  // Enforce the FCRA gate even if the campaign's own currency is foreign.
+  useEffect(() => {
+    if (!foreignCurrencyOpen && currency !== 'inr') {
+      setCurrency('inr');
+    }
+  }, [foreignCurrencyOpen, currency]);
+
+  // Default the currency from the donor's locale once the FCRA gate opens.
+  // Precedence: donor's explicit choice > campaign currency > locale default.
+  useEffect(() => {
+    if (foreignCurrencyOpen && !currencyDirty && campaign && !campaign.currency) {
+      setCurrency(localeDefaultCurrency);
+    }
+  }, [foreignCurrencyOpen, currencyDirty, campaign, localeDefaultCurrency]);
+
+  // If the donor navigates Back from the payment gateway, Safari/Firefox may
+  // restore this page from the bfcache exactly as it was left — mid-"submit".
+  // Reset the in-flight state so the form is usable again.
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        submittingRef.current = false;
+        setLoading(false);
+        setRedirectingUrl('');
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
   // When the admin-managed default loads after first render, move the selection to it
   // — but only if the user hasn't already touched the amount picker.
   useEffect(() => {
@@ -69,6 +119,23 @@ export default function DonationForm() {
   const MIN_AMOUNTS: Record<string, number> = { inr: 5000, usd: 100, eur: 100, gbp: 100 };
   const minAmount = MIN_AMOUNTS[currency] ?? 100;
 
+  // Admin-configured presets aren't validated against the per-currency minimum
+  // on the backend, so a preset (or the default) below it would dead-end the
+  // donor at step 1. Hide invalid presets and bump an invalid default.
+  const validPresets = presetAmounts.filter((p) => p >= minAmount);
+  useEffect(() => {
+    if (!amountDirty && amount < minAmount) {
+      setAmount(validPresets[0] ?? minAmount);
+    }
+    // validPresets is derived from presetAmounts + minAmount already in deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amountDirty, amount, minAmount]);
+
+  const chooseCurrency = (next: string) => {
+    setCurrency(next);
+    setCurrencyDirty(true);
+  };
+
   const handleNextStep = () => {
     if (currentStep === 'amount') {
       if (amount <= 0) {
@@ -76,12 +143,14 @@ export default function DonationForm() {
         return;
       }
       if (amount < minAmount) {
-        const { getCurrencySymbol: sym } = { getCurrencySymbol: (c: string) => ({ inr: '₹', usd: '$', eur: '€', gbp: '£' }[c] ?? c.toUpperCase()) };
-        setError(t('donation.amountTooLow', `Minimum donation is ${sym(currency)}${(minAmount / 100).toFixed(0)}`));
+        setError(t('donation.amountTooLow', `Minimum donation is ${getCurrencySymbol(currency)}${(minAmount / 100).toFixed(0)}`));
         return;
       }
       setError('');
       setCurrentStep('personal');
+      // Funnel: donors who picked an amount but never reach payment are the
+      // main drop-off cohort GA couldn't previously distinguish.
+      trackEvent('donation_step_info', 'donation', campaign?.title, amount);
     } else if (currentStep === 'personal') {
       if (!anonymous && (isEmpty(donorName) || isEmpty(donorEmail))) {
         setError(t('donation.nameEmailRequired'));
@@ -91,8 +160,18 @@ export default function DonationForm() {
         setError(t('donation.invalidEmail'));
         return;
       }
+      // Some gateways (e.g. Cashfree, used for INR) require a phone number.
+      if (!anonymous && currency === 'inr' && isEmpty(donorPhone)) {
+        setError(t('donation.phoneRequired', 'A phone number is required for donations in INR'));
+        return;
+      }
+      if (donorPhone && !/^[+]?[0-9\s().-]{7,20}$/.test(donorPhone)) {
+        setError(t('donation.invalidPhone', 'Please enter a valid phone number'));
+        return;
+      }
       setError('');
       setCurrentStep('payment');
+      trackEvent('donation_step_payment', 'donation', campaign?.title, amount);
     }
   };
 
@@ -118,23 +197,41 @@ export default function DonationForm() {
     setError('');
 
     try {
-      const response = await api.createStripeSession({
+      const response = await api.createCheckout({
         amount,
         currency: currency,
         donorName: anonymous ? t('donation.anonymous') : donorName,
         donorEmail: anonymous ? undefined : donorEmail,
+        donorPhone: anonymous ? undefined : (donorPhone || undefined),
         campaignId,
       });
 
-      const redirectUrl = response.url;
-      if (!redirectUrl) {
-        throw new Error('Missing checkout URL');
-      }
       trackEvent('begin_checkout', 'donation', campaign?.title, amount);
-      setRedirectingUrl(redirectUrl);
-      redirectToCheckout(redirectUrl);
+
+      if (response.provider?.toUpperCase() === 'CASHFREE' && response.paymentSessionId) {
+        setRedirectingUrl('cashfree');
+        await openCashfreeCheckout(response.paymentSessionId, response.mode);
+        // If the SDK opened a modal and the donor closed it, let them retry.
+        setRedirectingUrl('');
+        setLoading(false);
+        submittingRef.current = false;
+      } else if (response.url) {
+        setRedirectingUrl(response.url);
+        redirectToCheckout(response.url);
+      } else {
+        throw new Error('__missing_checkout_url__');
+      }
     } catch (err) {
-      setError(t('donation.checkoutError'));
+      // api.createCheckout surfaces the backend's donor-facing message
+      // (minimum amount, campaign closed, rate limit, …). Internal errors
+      // fall back to the generic translation.
+      const message = err instanceof Error ? err.message : '';
+      const isInternal = !message
+        || message === '__missing_checkout_url__'
+        || message === 'Failed to create checkout session'
+        || message === 'Failed to fetch';
+      setError(isInternal ? t('donation.checkoutError') : message);
+      setRedirectingUrl('');
       setLoading(false);
       submittingRef.current = false;
     }
@@ -164,7 +261,16 @@ export default function DonationForm() {
   }
 
   if (!campaign) {
-    return <div className="container"><p className="loading">{t('common.loading')}</p></div>;
+    // Reserve roughly the final form's height while the campaign loads — a bare
+    // one-line "Loading…" let the footer render high and then get shoved ~600px
+    // down when the form arrived (measured CLS 1.0 on mobile Lighthouse).
+    return (
+      <div className="container">
+        <div className="donation-form-container donation-form-container--loading" aria-busy="true">
+          <p className="loading">{t('common.loading')}</p>
+        </div>
+      </div>
+    );
   }
 
   // Safety check for campaign data
@@ -256,24 +362,82 @@ export default function DonationForm() {
                   once Stripe Subscriptions are wired up end-to-end. */}
 
               <div className="form-section">
-                <label className="form-label" htmlFor="donation-currency">{t('donation.selectCurrency')}</label>
-                <select
-                  id="donation-currency"
-                  className="currency-select"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                >
-                  <option value="inr">INR (₹)</option>
-                  <option value="eur">EUR (€)</option>
-                  <option value="usd">USD ($)</option>
-                  <option value="gbp">GBP (£)</option>
-                </select>
+                {foreignCurrencyOpen ? (
+                  <>
+                    <fieldset className="currency-toggle">
+                      <legend className="form-label">{t('donation.selectCurrency')}</legend>
+                      <label className={`currency-option ${currency === 'inr' ? 'active' : ''}`}>
+                        <input
+                          type="radio"
+                          name="donation-currency"
+                          value="inr"
+                          checked={currency === 'inr'}
+                          onChange={() => chooseCurrency('inr')}
+                          data-testid="currency-inr"
+                        />
+                        <span className="currency-option-title">₹ {t('donation.donateInInr', 'Donate in INR')}</span>
+                        <span className="currency-option-hint">{t('donation.inrMethods', 'UPI · Cards · Netbanking')}</span>
+                      </label>
+                      <label className={`currency-option ${currency === 'usd' ? 'active' : ''}`}>
+                        <input
+                          type="radio"
+                          name="donation-currency"
+                          value="usd"
+                          checked={currency === 'usd'}
+                          onChange={() => chooseCurrency('usd')}
+                          data-testid="currency-usd"
+                        />
+                        <span className="currency-option-title">$ {t('donation.donateInUsd', 'Donate in USD')}</span>
+                        <span className="currency-option-hint">{t('donation.usdMethods', 'International cards')}</span>
+                      </label>
+                      <label className={`currency-option ${currency === 'eur' ? 'active' : ''}`}>
+                        <input
+                          type="radio"
+                          name="donation-currency"
+                          value="eur"
+                          checked={currency === 'eur'}
+                          onChange={() => chooseCurrency('eur')}
+                          data-testid="currency-eur"
+                        />
+                        <span className="currency-option-title">€ {t('donation.donateInEur', 'Donate in EUR')}</span>
+                        <span className="currency-option-hint">{t('donation.eurMethods', 'European cards')}</span>
+                      </label>
+                    </fieldset>
+                    {showAllCurrencies || (currency !== 'inr' && currency !== 'usd' && currency !== 'eur') ? (
+                      <select
+                        id="donation-currency"
+                        className="currency-select"
+                        aria-label={t('donation.otherCurrency', 'Other currency')}
+                        value={currency === 'gbp' ? currency : ''}
+                        onChange={(e) => chooseCurrency(e.target.value)}
+                      >
+                        <option value="" disabled>
+                          {t('donation.otherCurrencyPlaceholder', 'Other currency…')}
+                        </option>
+                        <option value="gbp">GBP (£)</option>
+                      </select>
+                    ) : (
+                      <button
+                        type="button"
+                        className="currency-more-btn"
+                        onClick={() => setShowAllCurrencies(true)}
+                      >
+                        {t('donation.moreCurrencies', 'More currencies (GBP)')}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <p className="form-hint">
+                    {t('donation.inrOnlyNote',
+                      'We can currently accept donations in INR only. International donations will open once our FCRA registration is complete.')}
+                  </p>
+                )}
               </div>
 
               <div className="form-section">
                 <label className="form-label" id="donation-amount-label">{t('donation.selectAmount', { currency: currency.toUpperCase() })}</label>
                 <div className="amount-buttons" role="group" aria-labelledby="donation-amount-label">
-                  {presetAmounts.map(preset => {
+                  {validPresets.map(preset => {
                     const label = presetLabels[preset];
                     return (
                       <button
@@ -314,6 +478,19 @@ export default function DonationForm() {
                 <div className="amount-display">
                   {t('donation.yourDonation')} <strong>{getCurrencySymbol(currency)}{centsToAmount(amount).toFixed(2)}</strong> {currency.toUpperCase()}
                 </div>
+
+                {/* Honest tax messaging where the donor decides the amount. An admin-authored
+                    note (e.g. for a non-Indian entity) takes precedence; otherwise claim 80G
+                    only when the registration API confirms it. */}
+                <p className="form-hint" data-testid="donation-tax-note">
+                  {registration?.taxNote
+                    ? registration.taxNote
+                    : registration?.eightyGActive
+                      ? t('donation.eightyGNote',
+                          'Donations are eligible for tax deduction under Section 80G of the Income Tax Act.')
+                      : t('donation.not80GNote',
+                          'Please note: donations are not yet eligible for 80G tax deduction — our registration is in progress.')}
+                </p>
               </div>
 
               <button
@@ -372,6 +549,22 @@ export default function DonationForm() {
                       data-testid="donation-email"
                     />
                     <p className="form-hint">{t('donation.receiptHint')}</p>
+                  </div>
+
+                  <div className="form-section">
+                    <label className="form-label" htmlFor="donation-donor-phone">
+                      {t('donation.donorPhone', 'Phone number')}{currency === 'inr' ? ' *' : ''}
+                    </label>
+                    <input
+                      id="donation-donor-phone"
+                      type="tel"
+                      className="form-input"
+                      placeholder={t('donation.phonePlaceholder', '+91 98765 43210')}
+                      value={donorPhone}
+                      onChange={(e) => setDonorPhone(e.target.value)}
+                      required={!anonymous && currency === 'inr'}
+                      data-testid="donation-phone"
+                    />
                   </div>
 
                 </>
@@ -452,7 +645,8 @@ export default function DonationForm() {
               </div>
 
               <p className="security-note">
-                {t('donation.secureStripe')}
+                {t('donation.securePayment',
+                  'Payments are processed securely by our payment partners. We never see or store your card details.')}
               </p>
             </div>
           )}

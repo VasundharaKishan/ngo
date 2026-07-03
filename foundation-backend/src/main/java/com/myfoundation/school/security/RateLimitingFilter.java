@@ -133,7 +133,10 @@ public class RateLimitingFilter implements Filter {
             // Trust forwarded headers only from private-network proxies
             String forwardedFor = request.getHeader("X-Forwarded-For");
             if (forwardedFor != null && !forwardedFor.isEmpty()) {
-                return forwardedFor.split(",")[0].trim();
+                // Use the last hop: it is appended by our trusted proxy, while
+                // earlier entries are client-supplied and spoofable.
+                String[] hops = forwardedFor.split(",");
+                return hops[hops.length - 1].trim();
             }
             String realIp = request.getHeader("X-Real-IP");
             if (realIp != null && !realIp.isEmpty()) {

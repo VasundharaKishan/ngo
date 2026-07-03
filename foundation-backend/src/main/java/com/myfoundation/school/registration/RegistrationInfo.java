@@ -65,6 +65,19 @@ public class RegistrationInfo {
     @Column(name = "disclosure_override", columnDefinition = "TEXT")
     private String disclosureOverride;
 
+    /**
+     * When {@code true} (default — correct for an India-registered entity) non-INR donations
+     * are rejected unless FCRA is active. Set {@code false} for an entity registered in a
+     * jurisdiction without such a restriction (e.g. an Irish charity).
+     */
+    @Builder.Default
+    @Column(name = "foreign_donations_gated", nullable = false)
+    private boolean foreignDonationsGated = true;
+
+    /** Admin override for the donation-form tax note; when null, frontend uses the 80G defaults. */
+    @Column(name = "tax_note_override", columnDefinition = "TEXT")
+    private String taxNoteOverride;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -88,5 +101,13 @@ public class RegistrationInfo {
         return status == RegistrationStatus.APPROVED
                 && fcraNumber != null
                 && !fcraNumber.isBlank();
+    }
+
+    /**
+     * True when the site may accept non-INR donations: either the entity is not subject
+     * to a foreign-contribution gate at all, or its FCRA registration is active.
+     */
+    public boolean isForeignCurrencyEnabled() {
+        return !foreignDonationsGated || isFcraActive();
     }
 }

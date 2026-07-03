@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../api';
 import { authFetch } from '../utils/auth';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import ConfirmDialog from '../components/ConfirmDialog';
 import logger from '../utils/logger';
 import { useRegistrationInfo } from '../hooks/useRegistrationInfo';

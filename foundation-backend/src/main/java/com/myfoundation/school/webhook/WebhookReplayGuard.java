@@ -26,6 +26,13 @@ public class WebhookReplayGuard {
         return existing != null;
     }
 
+    /** Un-mark an event so a gateway retry can reprocess it after a failure. */
+    public void forget(String eventId) {
+        if (eventId != null) {
+            seen.remove(eventId);
+        }
+    }
+
     private void cleanup(long nowSeconds) {
         seen.entrySet().removeIf(e -> e.getValue() < nowSeconds - TTL_SECONDS);
     }

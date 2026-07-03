@@ -61,10 +61,8 @@ export function useStories(): StoriesState {
   );
 
   useEffect(() => {
-    if (cached !== undefined) {
-      setState({ loading: false, stories: cached });
-      return;
-    }
+    // fetchStories() resolves cached values in a microtask, so the module cache
+    // is honoured without a sync setState in the effect body.
     let mounted = true;
     fetchStories().then((stories) => {
       if (mounted) setState({ loading: false, stories });

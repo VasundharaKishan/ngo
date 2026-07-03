@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--prefix", "foundation-frontend"],
       "port": 5173
+    },
+    {
+      "name": "capiman",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "/Users/e141057/Desktop/work/clade_play_area/capiman-website"],
+      "port": 3001
     }
   ]
 }

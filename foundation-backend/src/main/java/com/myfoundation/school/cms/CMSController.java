@@ -21,8 +21,6 @@ public class CMSController {
     private final CMSContentRepository cmsContentRepository;
     private final TestimonialRepository testimonialRepository;
     private final HomepageStatRepository homepageStatRepository;
-    private final SocialMediaRepository socialMediaRepository;
-    private final CarouselImageRepository carouselImageRepository;
     
     @GetMapping("/content/{section}")
     public ResponseEntity<Map<String, String>> getContentBySection(@PathVariable String section) {
@@ -51,18 +49,8 @@ public class CMSController {
         List<HomepageStat> stats = homepageStatRepository.findByActiveTrueOrderByDisplayOrderAsc();
         return ResponseEntity.ok(stats);
     }
-    
-    @GetMapping("/social-media")
-    public ResponseEntity<List<SocialMedia>> getSocialMedia() {
-        log.info("GET /api/cms/social-media - Fetching social media links");
-        List<SocialMedia> socialMedia = socialMediaRepository.findByActiveTrueOrderByDisplayOrderAsc();
-        return ResponseEntity.ok(socialMedia);
-    }
-    
-    @GetMapping("/carousel")
-    public ResponseEntity<List<CarouselImage>> getCarouselImages() {
-        log.info("GET /api/cms/carousel - Fetching carousel images");
-        List<CarouselImage> images = carouselImageRepository.findByActiveTrueOrderByDisplayOrderAsc();
-        return ResponseEntity.ok(images);
-    }
+
+    // The /social-media and /carousel endpoints were removed 2026-07: the public
+    // footer's social links come from the footer settings (FooterSettingsService),
+    // and nothing ever rendered CMS carousel images.
 }

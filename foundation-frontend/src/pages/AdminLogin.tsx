@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { RiAdminLine, RiAlertLine } from 'react-icons/ri';
 import { API_BASE_URL } from '../api';
-import { useSiteName } from '../contexts/ConfigContext';
+import { useSiteName } from '../contexts/useConfig';
 import logger from '../utils/logger';
 import './AdminLogin.css';
 

@@ -37,5 +37,11 @@ public record RegistrationInfoUpdateRequest(
         LocalDate approvedDate,
 
         @Size(max = 2000)
-        String disclosureOverride
+        String disclosureOverride,
+
+        /** Null means "leave unchanged" so older admin clients can't silently reset the gate. */
+        Boolean foreignDonationsGated,
+
+        @Size(max = 2000)
+        String taxNoteOverride
 ) {}

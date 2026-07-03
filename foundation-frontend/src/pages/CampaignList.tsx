@@ -4,7 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { RiSearchLine } from 'react-icons/ri';
 import { api, type Campaign } from '../api';
 import CampaignCard from '../components/CampaignCard';
-import { useCampaignsPerPage, useSiteName, useSiteLogo } from '../contexts/ConfigContext';
+import { useCampaignsPerPage, useSiteName, useSiteLogo } from '../contexts/useConfig';
 import { refreshScrollAnimations } from '../utils/scrollAnimations';
 import SkeletonLoader from '../components/SkeletonLoader';
 import './CampaignList.css';
@@ -140,7 +140,11 @@ export default function CampaignList() {
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Honor prefers-reduced-motion — the CSS scroll-behavior override
+    // (accessibility.css) can't reach an explicit JS behavior option.
+    // Optional call: jsdom (tests) has no matchMedia.
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   };
 
   return (

@@ -1,7 +1,15 @@
 const GA_ID = import.meta.env.VITE_GA_MEASUREMENT_ID;
 
+let initialized = false;
+
+/**
+ * Load Google Analytics. Call only after the visitor has accepted cookies —
+ * consent gating happens at the call sites (main.tsx). Safe to call twice;
+ * the second call is a no-op.
+ */
 export function initAnalytics() {
-  if (!GA_ID) return;
+  if (!GA_ID || initialized) return;
+  initialized = true;
 
   const script = document.createElement('script');
   script.async = true;

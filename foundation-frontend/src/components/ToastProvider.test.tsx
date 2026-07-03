@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, act } from '@testing-library/react';
 import { vi, describe, it, beforeEach, afterEach, expect } from 'vitest';
-import { ToastProvider, useToast } from './ToastProvider';
+import { ToastProvider } from './ToastProvider';
+import { useToast } from './useToast';
 
 function TestComponent() {
   const showToast = useToast();

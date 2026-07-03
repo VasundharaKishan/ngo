@@ -1,9 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authFetch } from '../utils/auth';
 import { API_BASE_URL } from '../config/constants';
 import ConfirmDialog from '../components/ConfirmDialog';
 import '../styles/AdminCMS.css';
+
+// The social-media and carousel tabs were removed 2026-07: the footer's social
+// links are managed in Settings → Footer, and nothing ever rendered carousel
+// images. The new "Page Content" tab edits the generic cms_content records that
+// the About, Impact, Why-Donate and legal pages read for their prose.
 
 interface Testimonial {
   id: string;
@@ -23,32 +28,36 @@ interface HomepageStat {
   active: boolean;
 }
 
-interface SocialMedia {
+interface CMSContent {
   id: string;
-  platform: string;
-  url: string;
-  icon: string;
+  section: string;
+  contentKey: string;
+  contentType: string;
+  contentValue: string;
   displayOrder: number;
   active: boolean;
 }
 
-interface CarouselImage {
-  id: string;
-  imageUrl: string;
-  altText: string | null;
-  displayOrder: number;
-  active: boolean;
-}
+type ContentType = 'testimonials' | 'stats' | 'content';
 
-type ContentType = 'testimonials' | 'stats' | 'social-media' | 'carousel';
+/** Sections the public site actually reads — shown as a hint so admins target real keys. */
+const KNOWN_SECTIONS = [
+  'about', 'impact', 'why_donate',
+  'legal_terms', 'legal_privacy', 'legal_refund', 'legal_cookies', 'legal_accessibility',
+];
+
+async function fetchCmsData(tab: ContentType): Promise<unknown[]> {
+  const response = await authFetch(`${API_BASE_URL}/admin/cms/${tab}`);
+  if (!response.ok) throw new Error('Failed to load content');
+  return response.json();
+}
 
 function AdminCMS() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<ContentType>('testimonials');
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [stats, setStats] = useState<HomepageStat[]>([]);
-  const [socialMedia, setSocialMedia] = useState<SocialMedia[]>([]);
-  const [carouselImages, setCarouselImages] = useState<CarouselImage[]>([]);
+  const [pageContent, setPageContent] = useState<CMSContent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -65,40 +74,52 @@ function AdminCMS() {
     }
   }, [navigate]);
 
-  useEffect(() => {
-    loadContent();
-  }, [activeTab]);
+  // Promise-chain loader: all setState happens in async callbacks so the mount
+  // effect performs no synchronous setState (loading already starts true).
+  const loadContent = useCallback((tab: ContentType) => {
+    return fetchCmsData(tab)
+      .then((data) => {
+        switch (tab) {
+          case 'testimonials':
+            setTestimonials((data as Testimonial[]).sort((a, b) => a.displayOrder - b.displayOrder));
+            break;
+          case 'stats':
+            setStats((data as HomepageStat[]).sort((a, b) => a.displayOrder - b.displayOrder));
+            break;
+          case 'content':
+            setPageContent((data as CMSContent[]).sort((a, b) =>
+              a.section.localeCompare(b.section) || a.displayOrder - b.displayOrder));
+            break;
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'An error occurred');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
 
-  const loadContent = async () => {
+  // Event-handler variant: resets the loading/error state while refetching.
+  const reloadContent = useCallback((tab: ContentType) => {
     setLoading(true);
     setError(null);
-    
-    try {
-      const response = await authFetch(`${API_BASE_URL}/admin/cms/${activeTab}`);
+    return loadContent(tab);
+  }, [loadContent]);
 
-      if (!response.ok) throw new Error('Failed to load content');
+  useEffect(() => {
+    loadContent(activeTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-      const data = await response.json();
-
-      switch (activeTab) {
-        case 'testimonials':
-          setTestimonials(data.sort((a: Testimonial, b: Testimonial) => a.displayOrder - b.displayOrder));
-          break;
-        case 'stats':
-          setStats(data.sort((a: HomepageStat, b: HomepageStat) => a.displayOrder - b.displayOrder));
-          break;
-        case 'social-media':
-          setSocialMedia(data.sort((a: SocialMedia, b: SocialMedia) => a.displayOrder - b.displayOrder));
-          break;
-        case 'carousel':
-          setCarouselImages(data.sort((a: CarouselImage, b: CarouselImage) => a.displayOrder - b.displayOrder));
-          break;
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
-    } finally {
-      setLoading(false);
-    }
+  // Tab switches happen in this event handler (not an effect on activeTab), so
+  // the editing state reset is applied where the change originates.
+  const switchTab = (tab: ContentType) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    setEditingId(null);
+    setIsCreating(false);
+    reloadContent(tab);
   };
 
   const handleDelete = (id: string) => {
@@ -114,7 +135,7 @@ function AdminCMS() {
 
           if (!response.ok) throw new Error('Failed to delete');
 
-          await loadContent();
+          await reloadContent(activeTab);
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Failed to delete');
         }
@@ -122,12 +143,12 @@ function AdminCMS() {
     });
   };
 
-  const handleSave = async (data: any, id?: string) => {
+  const handleSave = async (data: unknown, id?: string) => {
     try {
-      const url = id 
-        ? `${API_BASE_URL}/admin/cms/${activeTab}/${id}` 
+      const url = id
+        ? `${API_BASE_URL}/admin/cms/${activeTab}/${id}`
         : `${API_BASE_URL}/admin/cms/${activeTab}`;
-      
+
       const response = await authFetch(url, {
         method: id ? 'PUT' : 'POST',
         headers: {
@@ -138,7 +159,7 @@ function AdminCMS() {
 
       if (!response.ok) throw new Error('Failed to save');
 
-      await loadContent();
+      await reloadContent(activeTab);
       setEditingId(null);
       setIsCreating(false);
     } catch (err) {
@@ -150,8 +171,8 @@ function AdminCMS() {
     <div className="content-section">
       <div className="section-header">
         <h2>Testimonials Management</h2>
-        <button 
-          className="btn-primary" 
+        <button
+          className="btn-primary"
           onClick={() => setIsCreating(true)}
           disabled={isCreating}
         >
@@ -160,9 +181,9 @@ function AdminCMS() {
       </div>
 
       {isCreating && (
-        <TestimonialForm 
-          onSave={handleSave} 
-          onCancel={() => setIsCreating(false)} 
+        <TestimonialForm
+          onSave={handleSave}
+          onCancel={() => setIsCreating(false)}
         />
       )}
 
@@ -170,7 +191,7 @@ function AdminCMS() {
         {testimonials.map((testimonial) => (
           <div key={testimonial.id} className="content-card">
             {editingId === testimonial.id ? (
-              <TestimonialForm 
+              <TestimonialForm
                 testimonial={testimonial}
                 onSave={(data) => handleSave(data, testimonial.id)}
                 onCancel={() => setEditingId(null)}
@@ -187,14 +208,14 @@ function AdminCMS() {
                 <p className="subtitle">{testimonial.authorTitle}</p>
                 <p className="testimonial-text">"{testimonial.testimonialText}"</p>
                 <div className="card-actions">
-                  <button 
-                    className="btn-secondary" 
+                  <button
+                    className="btn-secondary"
                     onClick={() => setEditingId(testimonial.id)}
                   >
                     Edit
                   </button>
-                  <button 
-                    className="btn-danger" 
+                  <button
+                    className="btn-danger"
                     onClick={() => handleDelete(testimonial.id)}
                   >
                     Delete
@@ -212,8 +233,8 @@ function AdminCMS() {
     <div className="content-section">
       <div className="section-header">
         <h2>Homepage Statistics</h2>
-        <button 
-          className="btn-primary" 
+        <button
+          className="btn-primary"
           onClick={() => setIsCreating(true)}
           disabled={isCreating}
         >
@@ -222,9 +243,9 @@ function AdminCMS() {
       </div>
 
       {isCreating && (
-        <StatForm 
-          onSave={handleSave} 
-          onCancel={() => setIsCreating(false)} 
+        <StatForm
+          onSave={handleSave}
+          onCancel={() => setIsCreating(false)}
         />
       )}
 
@@ -232,7 +253,7 @@ function AdminCMS() {
         {stats.map((stat) => (
           <div key={stat.id} className="content-card">
             {editingId === stat.id ? (
-              <StatForm 
+              <StatForm
                 stat={stat}
                 onSave={(data) => handleSave(data, stat.id)}
                 onCancel={() => setEditingId(null)}
@@ -249,14 +270,14 @@ function AdminCMS() {
                 <h3>{stat.statValue}</h3>
                 <p>{stat.statLabel}</p>
                 <div className="card-actions">
-                  <button 
-                    className="btn-secondary" 
+                  <button
+                    className="btn-secondary"
                     onClick={() => setEditingId(stat.id)}
                   >
                     Edit
                   </button>
-                  <button 
-                    className="btn-danger" 
+                  <button
+                    className="btn-danger"
                     onClick={() => handleDelete(stat.id)}
                   >
                     Delete
@@ -270,119 +291,63 @@ function AdminCMS() {
     </div>
   );
 
-  const renderSocialMedia = () => (
+  const renderPageContent = () => (
     <div className="content-section">
       <div className="section-header">
-        <h2>Social Media Links</h2>
-        <button 
-          className="btn-primary" 
+        <h2>Page Content</h2>
+        <button
+          className="btn-primary"
           onClick={() => setIsCreating(true)}
           disabled={isCreating}
         >
-          + Add Link
+          + Add Content
         </button>
       </div>
 
+      <p className="section-hint">
+        Overrides the built-in prose on public pages. Sections the site reads:{' '}
+        {KNOWN_SECTIONS.join(', ')}. A record's key replaces the matching default text
+        on that page (e.g. section <code>about</code>, key <code>mission</code>).
+      </p>
+
       {isCreating && (
-        <SocialMediaForm 
-          onSave={handleSave} 
-          onCancel={() => setIsCreating(false)} 
+        <PageContentForm
+          onSave={handleSave}
+          onCancel={() => setIsCreating(false)}
         />
       )}
 
       <div className="content-grid">
-        {socialMedia.map((social) => (
-          <div key={social.id} className="content-card">
-            {editingId === social.id ? (
-              <SocialMediaForm 
-                socialMedia={social}
-                onSave={(data) => handleSave(data, social.id)}
+        {pageContent.map((content) => (
+          <div key={content.id} className="content-card">
+            {editingId === content.id ? (
+              <PageContentForm
+                content={content}
+                onSave={(data) => handleSave(data, content.id)}
                 onCancel={() => setEditingId(null)}
               />
             ) : (
               <>
                 <div className="card-header">
-                  <span className={`status-badge ${social.active ? 'active' : 'inactive'}`}>
-                    {social.active ? 'Active' : 'Inactive'}
+                  <span className={`status-badge ${content.active ? 'active' : 'inactive'}`}>
+                    {content.active ? 'Active' : 'Inactive'}
                   </span>
-                  <span className="order-badge">Order: {social.displayOrder}</span>
+                  <span className="order-badge">{content.contentType}</span>
                 </div>
-                <div className="social-icon">{social.icon}</div>
-                <h3>{social.platform}</h3>
-                <a href={social.url} target="_blank" rel="noopener noreferrer" className="social-url">
-                  {social.url}
-                </a>
+                <h3>{content.section} · {content.contentKey}</h3>
+                <p className="testimonial-text">{content.contentValue.length > 200
+                  ? `${content.contentValue.slice(0, 200)}…`
+                  : content.contentValue}</p>
                 <div className="card-actions">
-                  <button 
-                    className="btn-secondary" 
-                    onClick={() => setEditingId(social.id)}
+                  <button
+                    className="btn-secondary"
+                    onClick={() => setEditingId(content.id)}
                   >
                     Edit
                   </button>
-                  <button 
-                    className="btn-danger" 
-                    onClick={() => handleDelete(social.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  const renderCarousel = () => (
-    <div className="content-section">
-      <div className="section-header">
-        <h2>Carousel Images</h2>
-        <button 
-          className="btn-primary" 
-          onClick={() => setIsCreating(true)}
-          disabled={isCreating}
-        >
-          + Add Image
-        </button>
-      </div>
-
-      {isCreating && (
-        <CarouselForm 
-          onSave={handleSave} 
-          onCancel={() => setIsCreating(false)} 
-        />
-      )}
-
-      <div className="content-grid">
-        {carouselImages.map((image) => (
-          <div key={image.id} className="content-card">
-            {editingId === image.id ? (
-              <CarouselForm 
-                image={image}
-                onSave={(data) => handleSave(data, image.id)}
-                onCancel={() => setEditingId(null)}
-              />
-            ) : (
-              <>
-                <div className="card-header">
-                  <span className={`status-badge ${image.active ? 'active' : 'inactive'}`}>
-                    {image.active ? 'Active' : 'Inactive'}
-                  </span>
-                  <span className="order-badge">Order: {image.displayOrder}</span>
-                </div>
-                <img src={image.imageUrl} alt={image.altText || 'Carousel image'} className="carousel-preview" />
-                <p className="image-alt">{image.altText || 'No alt text'}</p>
-                <div className="card-actions">
-                  <button 
-                    className="btn-secondary" 
-                    onClick={() => setEditingId(image.id)}
-                  >
-                    Edit
-                  </button>
-                  <button 
-                    className="btn-danger" 
-                    onClick={() => handleDelete(image.id)}
+                  <button
+                    className="btn-danger"
+                    onClick={() => handleDelete(content.id)}
                   >
                     Delete
                   </button>
@@ -403,37 +368,30 @@ function AdminCMS() {
       {error && <div className="error-message">{error}</div>}
 
       <div className="tabs">
-        <button 
+        <button
           className={`tab ${activeTab === 'testimonials' ? 'active' : ''}`}
-          onClick={() => setActiveTab('testimonials')}
+          onClick={() => switchTab('testimonials')}
         >
           Testimonials
         </button>
-        <button 
+        <button
           className={`tab ${activeTab === 'stats' ? 'active' : ''}`}
-          onClick={() => setActiveTab('stats')}
+          onClick={() => switchTab('stats')}
         >
           Statistics
         </button>
-        <button 
-          className={`tab ${activeTab === 'social-media' ? 'active' : ''}`}
-          onClick={() => setActiveTab('social-media')}
+        <button
+          className={`tab ${activeTab === 'content' ? 'active' : ''}`}
+          onClick={() => switchTab('content')}
         >
-          Social Media
-        </button>
-        <button 
-          className={`tab ${activeTab === 'carousel' ? 'active' : ''}`}
-          onClick={() => setActiveTab('carousel')}
-        >
-          Carousel
+          Page Content
         </button>
       </div>
 
       <div className="tab-content">
         {activeTab === 'testimonials' && renderTestimonials()}
         {activeTab === 'stats' && renderStats()}
-        {activeTab === 'social-media' && renderSocialMedia()}
-        {activeTab === 'carousel' && renderCarousel()}
+        {activeTab === 'content' && renderPageContent()}
       </div>
       <ConfirmDialog
         isOpen={!!confirmAction}
@@ -452,7 +410,7 @@ function AdminCMS() {
 
 function TestimonialForm({ testimonial, onSave, onCancel }: {
   testimonial?: Testimonial;
-  onSave: (data: any) => void;
+  onSave: (data: unknown) => void;
   onCancel: () => void;
 }) {
   const [formData, setFormData] = useState({
@@ -514,7 +472,7 @@ function TestimonialForm({ testimonial, onSave, onCancel }: {
 
 function StatForm({ stat, onSave, onCancel }: {
   stat?: HomepageStat;
-  onSave: (data: any) => void;
+  onSave: (data: unknown) => void;
   onCancel: () => void;
 }) {
   const [formData, setFormData] = useState({
@@ -574,17 +532,18 @@ function StatForm({ stat, onSave, onCancel }: {
   );
 }
 
-function SocialMediaForm({ socialMedia, onSave, onCancel }: {
-  socialMedia?: SocialMedia;
-  onSave: (data: any) => void;
+function PageContentForm({ content, onSave, onCancel }: {
+  content?: CMSContent;
+  onSave: (data: unknown) => void;
   onCancel: () => void;
 }) {
   const [formData, setFormData] = useState({
-    platform: socialMedia?.platform || '',
-    url: socialMedia?.url || '',
-    icon: socialMedia?.icon || '',
-    displayOrder: socialMedia?.displayOrder || 0,
-    active: socialMedia?.active ?? true,
+    section: content?.section || '',
+    contentKey: content?.contentKey || '',
+    contentType: content?.contentType || 'text',
+    contentValue: content?.contentValue || '',
+    displayOrder: content?.displayOrder || 0,
+    active: content?.active ?? true,
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -596,78 +555,36 @@ function SocialMediaForm({ socialMedia, onSave, onCancel }: {
     <form onSubmit={handleSubmit} className="edit-form">
       <input
         type="text"
-        placeholder="Platform (e.g., Facebook, Twitter)"
-        value={formData.platform}
-        onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
+        placeholder="Section (e.g. about, legal_terms)"
+        value={formData.section}
+        onChange={(e) => setFormData({ ...formData, section: e.target.value })}
+        list="cms-known-sections"
         required
       />
-      <input
-        type="url"
-        placeholder="URL"
-        value={formData.url}
-        onChange={(e) => setFormData({ ...formData, url: e.target.value })}
-        required
-      />
+      <datalist id="cms-known-sections">
+        {KNOWN_SECTIONS.map((s) => <option key={s} value={s} />)}
+      </datalist>
       <input
         type="text"
-        placeholder="Icon (emoji or symbol)"
-        value={formData.icon}
-        onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
+        placeholder="Key (e.g. mission, description)"
+        value={formData.contentKey}
+        onChange={(e) => setFormData({ ...formData, contentKey: e.target.value })}
         required
       />
-      <input
-        type="number"
-        placeholder="Display Order"
-        value={formData.displayOrder}
-        onChange={(e) => setFormData({ ...formData, displayOrder: parseInt(e.target.value) })}
-      />
-      <label>
-        <input
-          type="checkbox"
-          checked={formData.active}
-          onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
-        />
-        Active
-      </label>
-      <div className="form-actions">
-        <button type="submit" className="btn-primary">Save</button>
-        <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-      </div>
-    </form>
-  );
-}
-
-function CarouselForm({ image, onSave, onCancel }: {
-  image?: CarouselImage;
-  onSave: (data: any) => void;
-  onCancel: () => void;
-}) {
-  const [formData, setFormData] = useState({
-    imageUrl: image?.imageUrl || '',
-    altText: image?.altText || '',
-    displayOrder: image?.displayOrder || 0,
-    active: image?.active ?? true,
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSave(formData);
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="edit-form">
-      <input
-        type="url"
-        placeholder="Image URL"
-        value={formData.imageUrl}
-        onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+      <select
+        value={formData.contentType}
+        onChange={(e) => setFormData({ ...formData, contentType: e.target.value })}
+        aria-label="Content type"
+      >
+        <option value="text">Plain text</option>
+        <option value="html">HTML (sanitized on save)</option>
+      </select>
+      <textarea
+        placeholder="Content"
+        value={formData.contentValue}
+        onChange={(e) => setFormData({ ...formData, contentValue: e.target.value })}
+        rows={6}
         required
-      />
-      <input
-        type="text"
-        placeholder="Alt Text"
-        value={formData.altText || ''}
-        onChange={(e) => setFormData({ ...formData, altText: e.target.value })}
       />
       <input
         type="number"

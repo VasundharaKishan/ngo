@@ -647,13 +647,16 @@ class SiteSettingServiceTest {
             service.initializeDefaultSettings();
 
             // Assert
-            verify(repository, times(6)).save(any(SiteSetting.class));
+            verify(repository, times(9)).save(any(SiteSetting.class));
             verify(repository).findByKey("homepage.featured_campaigns_count");
             verify(repository).findByKey("campaigns_page.items_per_page");
             verify(repository).findByKey("site.name");
             verify(repository).findByKey("site.tagline");
             verify(repository).findByKey("maintenance.mode");
             verify(repository).findByKey("donate_popup.spotlight_campaign_id");
+            verify(repository).findByKey("payment.stripe.enabled");
+            verify(repository).findByKey("payment.cashfree.enabled");
+            verify(repository).findByKey("payment.currency_routing");
         }
 
         @Test
@@ -669,7 +672,7 @@ class SiteSettingServiceTest {
             service.initializeDefaultSettings();
 
             // Assert
-            verify(repository, times(5)).save(any(SiteSetting.class)); // 5 new, 1 exists
+            verify(repository, times(8)).save(any(SiteSetting.class)); // 8 new, 1 exists
             verify(repository, never()).save(publicSetting); // Existing not saved
         }
 

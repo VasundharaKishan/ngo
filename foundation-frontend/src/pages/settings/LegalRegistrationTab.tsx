@@ -19,8 +19,11 @@ const EMPTY: RegistrationInfo = {
   appliedDate: null,
   approvedDate: null,
   disclosureOverride: null,
+  foreignDonationsGated: true,
+  taxNoteOverride: null,
   eightyGActive: false,
   fcraActive: false,
+  foreignCurrencyEnabled: false,
   updatedAt: null,
   updatedBy: null,
 };
@@ -88,6 +91,8 @@ const LegalRegistrationTab = forwardRef<TabRef, Props>(({ showToast }, ref) => {
         appliedDate: info.appliedDate ?? null,
         approvedDate: info.approvedDate ?? null,
         disclosureOverride: info.disclosureOverride ?? null,
+        foreignDonationsGated: info.foreignDonationsGated,
+        taxNoteOverride: info.taxNoteOverride ?? null,
       };
       const res = await authFetch(`${API_BASE_URL}/admin/registration`, {
         method: 'PUT',
@@ -258,6 +263,46 @@ const LegalRegistrationTab = forwardRef<TabRef, Props>(({ showToast }, ref) => {
               disabled={certsLocked}
             />
           </div>
+        </div>
+      </div>
+
+      {/* Jurisdiction / donation compliance */}
+      <div className="settings-section">
+        <h3>Donation compliance</h3>
+        <div className="form-group">
+          <label className="checkbox-inline" htmlFor="foreign-gate">
+            <input
+              id="foreign-gate"
+              type="checkbox"
+              checked={info.foreignDonationsGated}
+              onChange={(e) => setField('foreignDonationsGated', e.target.checked)}
+              data-testid="registration-foreign-gate"
+            />
+            <span>Gate foreign-currency donations behind FCRA</span>
+          </label>
+          <small className="field-description">
+            Keep this ON for an India-registered entity: non-INR donations are rejected until the
+            FCRA number above is set and status is Registered. Turn it OFF only if the entity is
+            registered in a jurisdiction without such a restriction (e.g. an Irish charity) —
+            foreign currencies then open immediately.
+          </small>
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="tax-note">Donation form tax note (optional)</label>
+          <textarea
+            id="tax-note"
+            rows={2}
+            maxLength={2000}
+            value={info.taxNoteOverride ?? ''}
+            onChange={(e) => setField('taxNoteOverride', e.target.value || null)}
+            placeholder="Leave blank to use the built-in 80G wording driven by the certificate above."
+            data-testid="registration-tax-note"
+          />
+          <small className="field-description">
+            Shown under the amount picker on the donation form. Use this when tax relief works
+            differently in your jurisdiction (e.g. Irish Charitable Donation Scheme, or no relief).
+          </small>
         </div>
       </div>
 

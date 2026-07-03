@@ -5,6 +5,7 @@
  * 4-column stat cards with count-up animation and trust-blue Fraunces numbers.
  */
 import { useEffect, useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cmsApi, type HomepageStat } from '../../cmsApi';
 import logger from '../../utils/logger';
 import './StatsSection.css';
@@ -86,11 +87,12 @@ function AnimatedStat({
 // entirely rather than displaying fake placeholder numbers.
 
 export default function StatsSection({ config }: StatsSectionProps) {
+  const { t } = useTranslation();
   const {
     animated = true,
-    title = 'Small gifts. Specific lives. Real numbers.',
-    eyebrow = 'Our work so far',
-    subtitle = 'Figures below are maintained by our volunteers and cross-checked against school registers. Spending reports are published quarterly.',
+    title = t('sections.statsTitle'),
+    eyebrow = t('sections.statsEyebrow'),
+    subtitle = t('sections.statsSubtitle'),
   } = config;
 
   const [stats, setStats] = useState<HomepageStat[]>([]);

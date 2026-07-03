@@ -64,8 +64,6 @@ export const API_ENDPOINTS = {
     CONTENT: (section: string) => `/cms/content/${section}`,
     TESTIMONIALS: '/cms/testimonials',
     STATS: '/cms/stats',
-    SOCIAL_MEDIA: '/cms/social-media',
-    CAROUSEL: '/cms/carousel',
   },
   
   // Public APIs

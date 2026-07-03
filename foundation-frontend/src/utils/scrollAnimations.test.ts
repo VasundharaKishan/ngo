@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { initScrollAnimations, refreshScrollAnimations } from './scrollAnimations';
+import {
+  initScrollAnimations,
+  refreshScrollAnimations,
+  __resetScrollObserverForTests,
+} from './scrollAnimations';
 
 describe('scrollAnimations', () => {
   beforeEach(() => {
+    __resetScrollObserverForTests();
     document.body.innerHTML = `
       <div class="scroll-animate" id="a"></div>
       <div class="scroll-animate-stagger" id="b"></div>

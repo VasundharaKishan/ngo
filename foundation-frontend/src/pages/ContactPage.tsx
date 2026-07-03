@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useSiteName, useSiteLogo } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo } from '../contexts/useConfig';
 import { fetchContactInfo } from '../utils/contactApi';
 import type { ContactInfo } from '../utils/contactApi';
 import { API_BASE_URL } from '../api';
@@ -55,9 +55,15 @@ export default function ContactPage() {
       .catch((err) => logger.warn('ContactPage', 'Failed to load CAPTCHA config', err));
   }, []);
 
+  // The whole form (including the Turnstile container div) unmounts while the
+  // success panel is shown. Track visibility so the render effect re-runs when
+  // "Send another message" remounts the form — otherwise the widget is gone
+  // and validation blocks every subsequent submission.
+  const formVisible = status !== 'success';
+
   // Load Turnstile script and render widget when config is ready
   useEffect(() => {
-    if (!captchaEnabled || !captchaSiteKey || !turnstileRef.current) return;
+    if (!captchaEnabled || !captchaSiteKey || !formVisible || !turnstileRef.current) return;
 
     const renderWidget = () => {
       if (!turnstileRef.current) return;
@@ -104,7 +110,7 @@ export default function ContactPage() {
         script.parentNode.removeChild(script);
       }
     };
-  }, [captchaEnabled, captchaSiteKey]);
+  }, [captchaEnabled, captchaSiteKey, formVisible]);
 
   // Reset Turnstile widget after submission
   const resetTurnstile = useCallback(() => {

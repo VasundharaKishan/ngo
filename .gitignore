@@ -44,3 +44,7 @@ coverage/
 *.backup
 *.bak
 *.orig
+
+# Bundle visualizer output
+foundation-frontend/stats.html
+test-results/

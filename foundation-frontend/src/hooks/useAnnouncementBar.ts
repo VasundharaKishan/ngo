@@ -72,10 +72,8 @@ export function useAnnouncementBar(): AnnouncementBarState {
   );
 
   useEffect(() => {
-    if (cached !== undefined) {
-      setState({ loading: false, bar: cached });
-      return;
-    }
+    // fetchAnnouncementBar() resolves synchronously-cached values in a microtask,
+    // so the module cache is honoured without a sync setState in the effect body.
     let mounted = true;
     fetchAnnouncementBar().then((bar) => {
       if (mounted) setState({ loading: false, bar });

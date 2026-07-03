@@ -199,9 +199,20 @@ public class SiteSettingService {
         createIfNotExists("maintenance.mode", "false", SiteSetting.SettingType.BOOLEAN, 
                 false, "Enable maintenance mode to block non-admin access");
         
-        createIfNotExists("donate_popup.spotlight_campaign_id", "", SiteSetting.SettingType.STRING, 
+        createIfNotExists("donate_popup.spotlight_campaign_id", "", SiteSetting.SettingType.STRING,
                 false, "Campaign ID to feature in Donate Now popup (empty for automatic selection)");
-        
+
+        // Payment provider configuration (runtime-controlled; see PaymentProviderResolver)
+        createIfNotExists("payment.stripe.enabled", "true", SiteSetting.SettingType.BOOLEAN,
+                false, "Enable Stripe as a payment provider");
+
+        createIfNotExists("payment.cashfree.enabled", "false", SiteSetting.SettingType.BOOLEAN,
+                false, "Enable Cashfree as a payment provider");
+
+        createIfNotExists("payment.currency_routing",
+                "{\"inr\":\"CASHFREE\",\"default\":\"STRIPE\"}", SiteSetting.SettingType.JSON,
+                false, "Currency-to-provider routing map (e.g. INR via Cashfree, everything else via Stripe)");
+
         log.info("Default settings initialized");
     }
     

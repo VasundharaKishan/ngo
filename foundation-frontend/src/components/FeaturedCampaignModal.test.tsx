@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import FeaturedCampaignModal from './FeaturedCampaignModal';
 import * as api from '../api';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: () => 'Test Foundation',
   useConfig: () => ({ config: {}, loading: false, refetch: vi.fn() }),
 }));

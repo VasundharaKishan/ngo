@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import App from './App';
 
-const stub = (label: string) => () => <div>{label}</div>;
+// vi.hoisted so the factory-visible helper exists before the hoisted vi.mock
+// calls run — required now that Home is statically imported by App.tsx.
+const stub = vi.hoisted(() => (label: string) => () => <div>{label}</div>);
 
 let initialEntries: string[] = ['/'];
 
@@ -19,7 +21,7 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
-vi.mock('./contexts/ConfigContext', () => ({
+vi.mock('./contexts/useConfig', () => ({
   useConfig: vi.fn(() => ({ config: {}, loading: false, error: null, refetch: vi.fn() })),
   useSiteName: vi.fn(() => 'Test Site'),
   useSiteLogo: vi.fn(() => ''),

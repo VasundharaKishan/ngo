@@ -89,6 +89,88 @@
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
 }
 
+.currency-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.currency-toggle legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+}
+
+.currency-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 2px solid #e2e8f0;
+  border-radius: var(--radius-xl);
+  background: var(--color-paper-50);
+  cursor: pointer;
+  transition: all var(--transition-slow);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.currency-option:hover {
+  border-color: var(--color-saffron-500);
+  background: #fffbeb;
+}
+
+.currency-option.active {
+  border-color: var(--color-saffron-500);
+  background: #fffbeb;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.15);
+}
+
+.currency-option:focus-within {
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+}
+
+/* The radio itself is visually hidden; the card is the control. */
+.currency-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.currency-option-title {
+  font-weight: 700;
+  color: #1e293b;
+  font-size: 1rem;
+}
+
+.currency-option-hint {
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.currency-more-btn {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #475569;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.currency-more-btn:hover {
+  color: #1e293b;
+}
+
+@media (max-width: 560px) {
+  .currency-toggle {
+    grid-template-columns: 1fr;
+  }
+}
+
 .amount-buttons {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -554,4 +636,14 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Height placeholder while the campaign loads — prevents the footer from
+   rendering high and being pushed down when the form appears (CLS). 630px is
+   the rendered step-1 form height at a 375px viewport. */
+.donation-form-container--loading {
+  min-height: 630px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }

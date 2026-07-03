@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, getDonatePopupSettings, updateDonatePopupSettings, type Campaign, type DonatePopupSettingsResponse } from '../api';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import logger from '../utils/logger';
 import './AdminSettings.css';
 

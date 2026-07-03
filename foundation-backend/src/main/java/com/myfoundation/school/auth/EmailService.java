@@ -1,6 +1,7 @@
 package com.myfoundation.school.auth;
 
 import com.myfoundation.school.config.SiteConfigService;
+import com.myfoundation.school.emailoutbox.EmailOutboxService;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class EmailService {
     private final JavaMailSender mailSender;
     private final SiteConfigService siteConfigService;
     private final EmailTemplateService emailTemplateService;
+    private final EmailOutboxService emailOutbox;
     
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -135,42 +137,65 @@ public class EmailService {
      * This is the receipt/thank you email sent immediately after successful payment.
      */
     public void sendDonationAcknowledgement(
-            String toEmail, 
-            String donorName, 
-            Long amount, 
-            String currency, 
+            String toEmail,
+            String donorName,
+            Long amount,
+            String currency,
             String campaignTitle,
             String donationId,
             String donationDate) {
+        sendDonationAcknowledgement(toEmail, donorName, amount, currency,
+                campaignTitle, donationId, donationDate, null);
+    }
+
+    /**
+     * Send donation acknowledgement email to the donor, optionally including a
+     * tokenized PDF-receipt download link (donors who close the success page
+     * would otherwise have no way back to their receipt).
+     */
+    public void sendDonationAcknowledgement(
+            String toEmail,
+            String donorName,
+            Long amount,
+            String currency,
+            String campaignTitle,
+            String donationId,
+            String donationDate,
+            String receiptUrl) {
+        // Render outside the try so a send failure can enqueue the exact same body.
+        String subject = "Thank You for Your Generous Donation - " + orgName();
+        Map<String, Object> vars = new java.util.HashMap<>();
+        vars.put("donorName", donorName);
+        vars.put("orgName", orgName());
+        vars.put("formattedAmount", formatCurrency(amount, currency));
+        vars.put("campaignTitle", campaignTitle);
+        vars.put("donationDate", donationDate);
+        vars.put("donationId", donationId);
+        vars.put("contactEmail", contactEmail());
+        vars.put("receiptUrl", receiptUrl != null ? receiptUrl : "");
+        String htmlContent = emailTemplateService.render("donation-acknowledgement", vars);
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            
+
             // Use donations@ or no-reply@ for outbound emails
             // Reply-To uses the configured replyTo address
             helper.setFrom(fromDonations, fromName);
             helper.setReplyTo(replyTo);
             helper.setTo(toEmail);
-            helper.setSubject("Thank You for Your Generous Donation - " + orgName());
-            
-            String htmlContent = emailTemplateService.render("donation-acknowledgement",
-                    Map.of(
-                            "donorName", donorName,
-                            "orgName", orgName(),
-                            "formattedAmount", formatCurrency(amount, currency),
-                            "campaignTitle", campaignTitle,
-                            "donationDate", donationDate,
-                            "donationId", donationId,
-                            "contactEmail", contactEmail()
-                    ));
+            helper.setSubject(subject);
             helper.setText(htmlContent, true);
-            
+
             mailSender.send(message);
             log.info("Donation acknowledgement email sent successfully to: {}", toEmail);
-            
-        } catch (MessagingException | UnsupportedEncodingException e) {
+
+        } catch (Exception e) {
+            // Broad catch on purpose: mailSender.send throws unchecked MailException
+            // (e.g. SMTP connection refused) which the old MessagingException-only
+            // catch let escape into the payment flow. Queue for retry instead.
             log.error("Failed to send donation acknowledgement email to: {}", toEmail, e);
-            // Don't throw exception - we don't want email failure to break donation processing
+            emailOutbox.enqueue("donation-acknowledgement", toEmail, fromDonations, replyTo,
+                    subject, htmlContent, e);
         }
     }
     
@@ -214,9 +239,9 @@ public class EmailService {
             mailSender.send(message);
             log.info("Donation notification email sent successfully to admin");
             
-        } catch (MessagingException | UnsupportedEncodingException e) {
+        } catch (Exception e) {
+            // Broad catch: unchecked MailException must not break donation processing.
             log.error("Failed to send donation notification email to admin", e);
-            // Don't throw exception - we don't want email failure to break donation processing
         }
     }
     
@@ -242,6 +267,16 @@ public class EmailService {
             String currency,
             String campaignName,
             String donationId) {
+        String subject = "Refund Processed — " + orgName();
+        String htmlContent = emailTemplateService.render("refund-notification",
+                Map.of(
+                        "donorName", donorName,
+                        "formattedAmount", formatCurrency(amount, currency),
+                        "campaignName", campaignName,
+                        "donationId", donationId,
+                        "contactEmail", contactEmail(),
+                        "orgName", orgName()
+                ));
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -249,25 +284,17 @@ public class EmailService {
             helper.setFrom(fromDonations, fromName);
             helper.setReplyTo(replyTo);
             helper.setTo(toEmail);
-            helper.setSubject("Refund Processed — " + orgName());
-
-            String htmlContent = emailTemplateService.render("refund-notification",
-                    Map.of(
-                            "donorName", donorName,
-                            "formattedAmount", formatCurrency(amount, currency),
-                            "campaignName", campaignName,
-                            "donationId", donationId,
-                            "contactEmail", contactEmail(),
-                            "orgName", orgName()
-                    ));
+            helper.setSubject(subject);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
             log.info("Refund notification email sent successfully to: {}", toEmail);
 
-        } catch (MessagingException | UnsupportedEncodingException e) {
+        } catch (Exception e) {
+            // Broad catch: unchecked MailException must not block refund processing.
             log.error("Failed to send refund notification email to: {}", toEmail, e);
-            // Don't throw - email failure shouldn't block refund processing
+            emailOutbox.enqueue("refund-notification", toEmail, fromDonations, replyTo,
+                    subject, htmlContent, e);
         }
     }
 
@@ -309,7 +336,7 @@ public class EmailService {
 
             mailSender.send(mimeMessage);
             log.info("Contact notification email sent to admin for submission id={}", submissionId);
-        } catch (MessagingException | UnsupportedEncodingException e) {
+        } catch (Exception e) {
             log.error("Failed to send contact notification email for submission id={}", submissionId, e);
             // Don't throw — email failure must not block the contact submission
         }

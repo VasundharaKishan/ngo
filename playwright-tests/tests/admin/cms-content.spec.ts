@@ -38,18 +38,11 @@ test.describe('Admin CMS content management', () => {
         body: JSON.stringify([]),
       })
     );
-    await page.route('**/admin/cms/social-media', route =>
+    await page.route('**/admin/cms/content', route =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify([]),
-      })
-    );
-    await page.route('**/admin/cms/carousel', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
+        body: JSON.stringify(mockCMSItems),
       })
     );
   });
@@ -58,11 +51,11 @@ test.describe('Admin CMS content management', () => {
     await loginAsAdmin(page);
     await page.goto('/admin/cms');
 
-    // Should see tab buttons
+    // Should see tab buttons (social-media/carousel tabs were removed 2026-07)
     await expect(page.getByRole('button', { name: 'Testimonials' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Statistics' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Social Media' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Carousel' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Page Content' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Social Media' })).toHaveCount(0);
   });
 
   test('switches between CMS tabs', async ({ page }) => {

@@ -4,12 +4,12 @@ import { MemoryRouter } from 'react-router-dom';
 import Campaigns from './Campaigns';
 import { API_BASE_URL } from '../api';
 
-vi.mock('../components/ToastProvider', () => ({
+vi.mock('../components/useToast', () => ({
   useToast: vi.fn(() => vi.fn()),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: () => 'Test Foundation',
   useConfig: () => ({ config: {}, loading: false, refetch: vi.fn() }),
 }));

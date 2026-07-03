@@ -1,29 +1,46 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-
-const CONSENT_KEY = 'cookie_consent';
+import { getConsent, setConsent, onConsentChange } from '../utils/consent';
 
 export default function CookieConsent() {
   const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const consent = localStorage.getItem(CONSENT_KEY);
-    if (!consent) {
+    if (!getConsent()) {
       // Small delay to avoid layout shift on initial load
       const timer = setTimeout(() => setVisible(true), 1000);
       return () => clearTimeout(timer);
     }
   }, []);
 
+  // Re-open when another part of the app resets the choice
+  // (e.g. "Manage cookie preferences" on the cookie policy page).
+  useEffect(() => onConsentChange((value) => {
+    if (value === null) setVisible(true);
+  }), []);
+
+  // Basic dialog a11y: move focus into the banner, allow Escape to dismiss
+  // for this page view (no choice is recorded, so it reappears next visit).
+  useEffect(() => {
+    if (!visible) return;
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setVisible(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [visible]);
+
   const handleAccept = () => {
-    localStorage.setItem(CONSENT_KEY, 'accepted');
+    setConsent('accepted');
     setVisible(false);
   };
 
   const handleDecline = () => {
-    localStorage.setItem(CONSENT_KEY, 'declined');
+    setConsent('declined');
     setVisible(false);
   };
 
@@ -31,8 +48,10 @@ export default function CookieConsent() {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-label="Cookie consent"
+      tabIndex={-1}
       style={{
         position: 'fixed',
         bottom: 0,

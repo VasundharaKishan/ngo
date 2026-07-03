@@ -3,9 +3,9 @@ import { Helmet } from 'react-helmet-async';
 import { RiFolderLine } from 'react-icons/ri';
 import { API_BASE_URL } from '../api';
 import { authFetch } from '../utils/auth';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { useSiteName } from '../contexts/ConfigContext';
+import { useSiteName } from '../contexts/useConfig';
 import logger from '../utils/logger';
 
 interface Category {

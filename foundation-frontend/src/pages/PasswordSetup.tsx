@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { API_BASE_URL } from '../api';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import logger from '../utils/logger';
 import './PasswordSetup.css';
 

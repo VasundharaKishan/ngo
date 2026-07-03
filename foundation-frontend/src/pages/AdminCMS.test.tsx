@@ -148,56 +148,6 @@ describe('AdminCMS', () => {
     );
   });
 
-  it('switching to Social Media tab loads social-media content', async () => {
-    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-    const socialData = [
-      { id: 'sm1', platform: 'Twitter', url: 'https://twitter.com', icon: '🐦', displayOrder: 1, active: true },
-    ];
-
-    mockAuthFetch
-      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData }) // initial testimonials
-      .mockResolvedValueOnce({ ok: true, json: async () => socialData });     // social-media tab
-
-    render(
-      <MemoryRouter>
-        <AdminCMS />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Social Media/i }));
-
-    await waitFor(() =>
-      expect(mockAuthFetch).toHaveBeenCalledWith(`${API_BASE_URL}/admin/cms/social-media`)
-    );
-    expect(await screen.findByText('Twitter')).toBeInTheDocument();
-  });
-
-  it('switching to Carousel tab renders carousel content', async () => {
-    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-    const carouselData = [
-      { id: 'c1', imageUrl: 'https://example.com/img.jpg', altText: 'Slide A', displayOrder: 1, active: true },
-    ];
-
-    mockAuthFetch
-      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => carouselData });
-
-    render(
-      <MemoryRouter>
-        <AdminCMS />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Carousel/i }));
-
-    await waitFor(() =>
-      expect(mockAuthFetch).toHaveBeenCalledWith(`${API_BASE_URL}/admin/cms/carousel`)
-    );
-    expect(await screen.findByText('Slide A')).toBeInTheDocument();
-  });
-
   it('clicking Add Stat in Statistics tab shows StatForm', async () => {
     localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
 
@@ -219,56 +169,6 @@ describe('AdminCMS', () => {
 
     expect(screen.getByPlaceholderText('Stat Label')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Stat Value')).toBeInTheDocument();
-  });
-
-  it('clicking Add Link in Social Media tab shows SocialMediaForm', async () => {
-    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-    const socialData = [
-      { id: 'sm2', platform: 'Facebook', url: 'https://facebook.com', icon: '📘', displayOrder: 1, active: true },
-    ];
-
-    mockAuthFetch
-      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => socialData });
-
-    render(
-      <MemoryRouter>
-        <AdminCMS />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Social Media/i }));
-    await screen.findByText('Facebook');
-
-    fireEvent.click(screen.getByRole('button', { name: /\+ Add Link/i }));
-
-    expect(screen.getByPlaceholderText('Platform (e.g., Facebook, Twitter)')).toBeInTheDocument();
-  });
-
-  it('clicking Add Image in Carousel tab shows CarouselForm', async () => {
-    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-    const carouselData2 = [
-      { id: 'c2', imageUrl: 'https://example.com/b.jpg', altText: 'Slide B', displayOrder: 2, active: true },
-    ];
-
-    mockAuthFetch
-      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => carouselData2 });
-
-    render(
-      <MemoryRouter>
-        <AdminCMS />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Carousel/i }));
-    await screen.findByText('Slide B');
-
-    fireEvent.click(screen.getByRole('button', { name: /\+ Add Image/i }));
-
-    expect(screen.getByPlaceholderText('Image URL')).toBeInTheDocument();
   });
 
   it('triggers all StatForm onChange handlers', async () => {
@@ -298,69 +198,6 @@ describe('AdminCMS', () => {
     fireEvent.change(activeCheckbox, { target: { checked: false } });
 
     expect((screen.getByPlaceholderText('Stat Label') as HTMLInputElement).value).toBe('Kids Helped');
-  });
-
-  it('triggers all SocialMediaForm onChange handlers', async () => {
-    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-    const socialData = [
-      { id: 'sm3', platform: 'Instagram', url: 'https://instagram.com', icon: '📷', displayOrder: 1, active: true },
-    ];
-
-    mockAuthFetch
-      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => socialData });
-
-    render(
-      <MemoryRouter>
-        <AdminCMS />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Social Media/i }));
-    await screen.findByText('Instagram');
-    fireEvent.click(screen.getByRole('button', { name: /\+ Add Link/i }));
-
-    // Fire all onChange handlers in SocialMediaForm
-    fireEvent.change(screen.getByPlaceholderText('Platform (e.g., Facebook, Twitter)'), { target: { value: 'YouTube' } });
-    fireEvent.change(screen.getByPlaceholderText('URL'), { target: { value: 'https://youtube.com' } });
-    fireEvent.change(screen.getByPlaceholderText('Icon (emoji or symbol)'), { target: { value: '▶' } });
-    fireEvent.change(screen.getByPlaceholderText('Display Order'), { target: { value: '2' } });
-    const activeCheckbox = screen.getAllByRole('checkbox')[0];
-    fireEvent.change(activeCheckbox, { target: { checked: false } });
-
-    expect((screen.getByPlaceholderText('Platform (e.g., Facebook, Twitter)') as HTMLInputElement).value).toBe('YouTube');
-  });
-
-  it('triggers all CarouselForm onChange handlers', async () => {
-    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-    const carouselData3 = [
-      { id: 'c3', imageUrl: 'https://example.com/c.jpg', altText: 'Slide C', displayOrder: 3, active: true },
-    ];
-
-    mockAuthFetch
-      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => carouselData3 });
-
-    render(
-      <MemoryRouter>
-        <AdminCMS />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Carousel/i }));
-    await screen.findByText('Slide C');
-    fireEvent.click(screen.getByRole('button', { name: /\+ Add Image/i }));
-
-    // Fire all onChange handlers in CarouselForm
-    fireEvent.change(screen.getByPlaceholderText('Image URL'), { target: { value: 'https://example.com/new.jpg' } });
-    fireEvent.change(screen.getByPlaceholderText('Alt Text'), { target: { value: 'New slide' } });
-    fireEvent.change(screen.getByPlaceholderText('Display Order'), { target: { value: '5' } });
-    const activeCheckbox = screen.getAllByRole('checkbox')[0];
-    fireEvent.change(activeCheckbox, { target: { checked: false } });
-
-    expect((screen.getByPlaceholderText('Image URL') as HTMLInputElement).value).toBe('https://example.com/new.jpg');
   });
 
   it('triggers TestimonialForm onChange handlers', async () => {
@@ -422,12 +259,39 @@ describe('AdminCMS', () => {
     );
   });
 
-  it('submits SocialMediaForm to call handleSave (POST)', async () => {
+
+  it('switching to Page Content tab loads cms content records', async () => {
+    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
+    const contentData = [
+      { id: 'pc1', section: 'about', contentKey: 'mission', contentType: 'text', contentValue: 'Our mission text', displayOrder: 1, active: true },
+    ];
+
+    mockAuthFetch
+      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
+      .mockResolvedValueOnce({ ok: true, json: async () => contentData });
+
+    render(
+      <MemoryRouter>
+        <AdminCMS />
+      </MemoryRouter>
+    );
+
+    await screen.findByText('Alice');
+    fireEvent.click(screen.getByRole('button', { name: /Page Content/i }));
+
+    await waitFor(() =>
+      expect(mockAuthFetch).toHaveBeenCalledWith(`${API_BASE_URL}/admin/cms/content`)
+    );
+    expect(await screen.findByText('about · mission')).toBeInTheDocument();
+    expect(screen.getByText('Our mission text')).toBeInTheDocument();
+  });
+
+  it('submits PageContentForm to call handleSave (POST)', async () => {
     localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
 
     mockAuthFetch
       .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => [] })  // social (empty)
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })  // content (empty)
       .mockResolvedValueOnce({ ok: true, json: async () => ({}) }) // POST
       .mockResolvedValueOnce({ ok: true, json: async () => [] }); // reload
 
@@ -438,67 +302,34 @@ describe('AdminCMS', () => {
     );
 
     await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Social Media/i }));
-    await waitFor(() => expect(mockAuthFetch).toHaveBeenCalledWith(`${API_BASE_URL}/admin/cms/social-media`));
+    fireEvent.click(screen.getByRole('button', { name: /Page Content/i }));
+    await waitFor(() => expect(mockAuthFetch).toHaveBeenCalledWith(`${API_BASE_URL}/admin/cms/content`));
 
-    fireEvent.click(screen.getByRole('button', { name: /\+ Add Link/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add Content/i }));
 
-    fireEvent.change(screen.getByPlaceholderText('Platform (e.g., Facebook, Twitter)'), { target: { value: 'LinkedIn' } });
-    fireEvent.change(screen.getByPlaceholderText('URL'), { target: { value: 'https://linkedin.com' } });
-    fireEvent.change(screen.getByPlaceholderText('Icon (emoji or symbol)'), { target: { value: '💼' } });
+    fireEvent.change(screen.getByPlaceholderText('Section (e.g. about, legal_terms)'), { target: { value: 'about' } });
+    fireEvent.change(screen.getByPlaceholderText('Key (e.g. mission, description)'), { target: { value: 'mission' } });
+    fireEvent.change(screen.getByPlaceholderText('Content'), { target: { value: 'Updated mission statement' } });
 
-    fireEvent.submit(screen.getByPlaceholderText('Platform (e.g., Facebook, Twitter)').closest('form')!);
+    fireEvent.submit(screen.getByPlaceholderText('Content').closest('form')!);
 
     await waitFor(() =>
       expect(mockAuthFetch).toHaveBeenCalledWith(
-        `${API_BASE_URL}/admin/cms/social-media`,
+        `${API_BASE_URL}/admin/cms/content`,
         expect.objectContaining({ method: 'POST' })
       )
     );
   });
 
-  it('submits CarouselForm to call handleSave (POST)', async () => {
+  it('clicking Edit on a page content record opens it in the form', async () => {
     localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-
-    mockAuthFetch
-      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => [] })  // carousel (empty)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({}) }) // POST
-      .mockResolvedValueOnce({ ok: true, json: async () => [] }); // reload
-
-    render(
-      <MemoryRouter>
-        <AdminCMS />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Carousel/i }));
-    await waitFor(() => expect(mockAuthFetch).toHaveBeenCalledWith(`${API_BASE_URL}/admin/cms/carousel`));
-
-    fireEvent.click(screen.getByRole('button', { name: /\+ Add Image/i }));
-
-    fireEvent.change(screen.getByPlaceholderText('Image URL'), { target: { value: 'https://example.com/slide.jpg' } });
-
-    fireEvent.submit(screen.getByPlaceholderText('Image URL').closest('form')!);
-
-    await waitFor(() =>
-      expect(mockAuthFetch).toHaveBeenCalledWith(
-        `${API_BASE_URL}/admin/cms/carousel`,
-        expect.objectContaining({ method: 'POST' })
-      )
-    );
-  });
-
-  it('clicking Edit on a social media item puts it in edit mode (covers editingId functions)', async () => {
-    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-    const socialData = [
-      { id: 'sm-edit', platform: 'YouTube', url: 'https://youtube.com', icon: '▶', displayOrder: 1, active: true },
+    const contentData = [
+      { id: 'pc2', section: 'legal_terms', contentKey: 'body', contentType: 'html', contentValue: '<p>Terms</p>', displayOrder: 1, active: true },
     ];
 
     mockAuthFetch
       .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => socialData });
+      .mockResolvedValueOnce({ ok: true, json: async () => contentData });
 
     render(
       <MemoryRouter>
@@ -507,51 +338,13 @@ describe('AdminCMS', () => {
     );
 
     await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Social Media/i }));
-    await screen.findByText('YouTube');
+    fireEvent.click(screen.getByRole('button', { name: /Page Content/i }));
+    await screen.findByText('legal_terms · body');
 
-    // Click the Edit button on the existing social media item to set editingId
-    const editBtn = screen.getByRole('button', { name: /^Edit$/i });
-    fireEvent.click(editBtn);
+    fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
+    expect((screen.getByPlaceholderText('Section (e.g. about, legal_terms)') as HTMLInputElement).value).toBe('legal_terms');
 
-    // Now the SocialMediaForm should render in edit mode (editingId === social.id)
-    // This covers the inline arrow functions: onSave={(data) => handleSave(data, social.id)} and onCancel={() => setEditingId(null)}
-    expect(screen.getByPlaceholderText('Platform (e.g., Facebook, Twitter)')).toBeInTheDocument();
-
-    // Click cancel to trigger onCancel={() => setEditingId(null)}
     fireEvent.click(screen.getByRole('button', { name: /Cancel/i }));
-    await waitFor(() => expect(screen.getByText('YouTube')).toBeInTheDocument());
-  });
-
-  it('clicking Edit on a carousel item puts it in edit mode (covers editingId functions)', async () => {
-    localStorage.setItem('adminUser', JSON.stringify({ username: 'admin' }));
-    const carouselData = [
-      { id: 'car-edit', imageUrl: 'https://example.com/edit.jpg', altText: 'Edit Slide', displayOrder: 1, active: true },
-    ];
-
-    mockAuthFetch
-      .mockResolvedValueOnce({ ok: true, json: async () => testimonialData })
-      .mockResolvedValueOnce({ ok: true, json: async () => carouselData });
-
-    render(
-      <MemoryRouter>
-        <AdminCMS />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Alice');
-    fireEvent.click(screen.getByRole('button', { name: /Carousel/i }));
-    await screen.findByText('Edit Slide');
-
-    // Click Edit on the existing carousel item to set editingId
-    const editBtn = screen.getByRole('button', { name: /^Edit$/i });
-    fireEvent.click(editBtn);
-
-    // CarouselForm renders in edit mode — covers onSave={(data) => handleSave(data, image.id)} and onCancel={() => setEditingId(null)}
-    expect(screen.getByPlaceholderText('Image URL')).toBeInTheDocument();
-
-    // Click cancel to trigger onCancel
-    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }));
-    await waitFor(() => expect(screen.getByText('Edit Slide')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('legal_terms · body')).toBeInTheDocument());
   });
 });

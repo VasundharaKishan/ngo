@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import Donations from './Donations';
 
-vi.mock('../components/ToastProvider', () => ({
+vi.mock('../components/useToast', () => ({
   useToast: vi.fn(() => vi.fn()),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));

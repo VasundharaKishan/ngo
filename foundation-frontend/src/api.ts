@@ -45,6 +45,7 @@ export interface DonationRequest {
   currency: string;
   donorName?: string;
   donorEmail?: string;
+  donorPhone?: string;
   campaignId: string;
 }
 
@@ -80,8 +81,16 @@ export interface CampaignPageResponse {
 }
 
 export interface CheckoutSessionResponse {
+  /** Which gateway was selected: 'STRIPE' or 'CASHFREE' */
+  provider: string;
+  /** Gateway order reference — Stripe checkout session id or Cashfree order id */
   sessionId: string;
-  url: string;
+  /** Hosted checkout URL to redirect to (Stripe). Null for Cashfree. */
+  url?: string | null;
+  /** Cashfree payment_session_id for the @cashfree/cashfree-js SDK. Null for Stripe. */
+  paymentSessionId?: string | null;
+  /** Cashfree SDK environment: 'sandbox' or 'production'. Null for Stripe. */
+  mode?: string | null;
 }
 
 export interface SiteConfig {
@@ -195,16 +204,28 @@ export const api = {
     return response.json();
   },
 
-  // Create Stripe checkout session
-  createStripeSession: async (request: DonationRequest): Promise<CheckoutSessionResponse> => {
-    const response = await fetch(`${API_BASE_URL}/donations/stripe/create`, {
+  // Create a donation checkout — the backend routes to Stripe or Cashfree by
+  // currency and runtime configuration, and the response says which one it chose.
+  createCheckout: async (request: DonationRequest): Promise<CheckoutSessionResponse> => {
+    const response = await fetch(`${API_BASE_URL}/donations/checkout`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(request),
     });
-    if (!response.ok) throw new Error('Failed to create checkout session');
+    if (!response.ok) {
+      // Surface the backend's message (minimum amount, campaign closed, rate
+      // limit, …) so the donor sees an actionable reason, not a generic error.
+      let message = 'Failed to create checkout session';
+      try {
+        const body = await response.json();
+        if (body?.message) message = body.message;
+      } catch {
+        // Non-JSON error body — keep the generic message.
+      }
+      throw new Error(message);
+    }
     return response.json();
   },
   

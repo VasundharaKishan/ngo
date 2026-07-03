@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { acceptCookieConsent, navigateToCampaigns } from './helpers/api-mocks';
 
 const mockCampaign = {
   id: 'campaign-1',
@@ -12,6 +13,7 @@ const mockCampaign = {
 };
 
 test('public flows: home -> campaigns -> details', async ({ page }) => {
+  await acceptCookieConsent(page);
   await page.route('**/api/campaigns?**', route =>
     route.fulfill({
       status: 200,
@@ -26,7 +28,7 @@ test('public flows: home -> campaigns -> details', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('site-header')).toBeVisible();
 
-  await page.getByTestId('nav-campaigns').click();
+  await navigateToCampaigns(page);
   await expect(page.getByTestId('campaign-list')).toBeVisible();
 
   const firstCard = page.getByTestId('campaign-card').first();

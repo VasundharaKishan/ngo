@@ -26,9 +26,11 @@ describe('sanitizeHtml', () => {
     expect(result).not.toContain('javascript:');
   });
 
-  it('allows safe link attributes', () => {
+  it('allows safe link attributes (rel upgraded to noopener noreferrer)', () => {
     const input = '<a href="https://example.com" title="Example" target="_blank" rel="noopener">link</a>';
-    expect(sanitizeHtml(input)).toBe(input);
+    expect(sanitizeHtml(input)).toBe(
+      '<a href="https://example.com" title="Example" target="_blank" rel="noopener noreferrer">link</a>'
+    );
   });
 
   it('strips data attributes', () => {
@@ -60,5 +62,18 @@ describe('sanitizeHtml', () => {
   it('allows class and id attributes', () => {
     const input = '<div class="highlight" id="section1">text</div>';
     expect(sanitizeHtml(input)).toBe(input);
+  });
+
+  it('forces rel="noopener noreferrer" on target=_blank links (reverse tabnabbing)', () => {
+    const input = '<a href="https://example.com" target="_blank">out</a>';
+    const output = sanitizeHtml(input);
+    expect(output).toContain('rel="noopener noreferrer"');
+  });
+
+  it('overrides an attacker-supplied rel on targeted links', () => {
+    const input = '<a href="https://example.com" target="_blank" rel="opener">out</a>';
+    const output = sanitizeHtml(input);
+    expect(output).toContain('rel="noopener noreferrer"');
+    expect(output).not.toContain('rel="opener"');
   });
 });

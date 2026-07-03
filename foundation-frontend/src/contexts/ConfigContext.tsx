@@ -1,106 +1,77 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { API_BASE_URL } from '../api';
 import logger from '../utils/logger';
+import {
+  ConfigContext,
+  DEFAULT_CONFIG,
+  type ConfigContextValue,
+  type SiteConfig,
+} from './useConfig';
 
-export interface SiteConfig {
-  'homepage.featured_campaigns_count'?: string;
-  'campaigns_page.items_per_page'?: string;
-  'site.name'?: string;
-  'site.tagline'?: string;
-  'site.logo_url'?: string;
-  'theme.primary_color'?: string;
-  'theme.secondary_color'?: string;
-  'theme.header_height'?: string;
-  'contact.email'?: string;
-  'contact.phone'?: string;
-  [key: string]: string | undefined;
+// Fetch the public settings and merge with defaults so all required keys exist.
+async function fetchPublicConfig(): Promise<SiteConfig> {
+  const response = await fetch(`${API_BASE_URL}/settings/public`, {
+    headers: {
+      'Accept': 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch config: ${response.status}`);
+  }
+
+  const data: SiteConfig = await response.json();
+  return { ...DEFAULT_CONFIG, ...data };
 }
-
-interface ConfigContextValue {
-  config: SiteConfig;
-  loading: boolean;
-  error: Error | null;
-  refetch: () => Promise<void>;
-}
-
-const ConfigContext = createContext<ConfigContextValue | undefined>(undefined);
-
-// Default values shown only when the config API is unreachable.
-// Use generic placeholders so no real org data leaks if the API is down.
-const DEFAULT_CONFIG: SiteConfig = {
-  'site.name': 'Your Organisation',
-  'site.tagline': 'Empowering communities worldwide',
-  'site.logo_url': '/logo.png',
-  'theme.primary_color': '#2563eb',
-  'theme.secondary_color': '#7c3aed',
-  'theme.header_height': '76px',
-  'homepage.featured_campaigns_count': '3',
-  'campaigns_page.items_per_page': '12',
-  'contact.email': 'contact@example.org',
-  'contact.phone': '',
-};
 
 export function ConfigProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_CONFIG);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  const fetchConfig = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      
-      const response = await fetch(`${API_BASE_URL}/settings/public`, {
-        headers: {
-          'Accept': 'application/json',
-        },
+  // All setState happens in promise callbacks: the loading/error resets live in
+  // refetch() (only reached from event handlers) — the mount effect starts with
+  // loading=true / error=null already.
+  const loadConfig = useCallback(() => {
+    return fetchPublicConfig()
+      .then((mergedConfig) => {
+        setConfig(mergedConfig);
+        setError(null);
+
+        // Apply theme CSS variables to document root
+        applyThemeVariables(mergedConfig);
+      })
+      .catch((err) => {
+        logger.error('ConfigContext', 'Failed to load site configuration:', err);
+        setError(err instanceof Error ? err : new Error('Unknown error'));
+
+        // Continue with defaults on error
+        setConfig(DEFAULT_CONFIG);
+        applyThemeVariables(DEFAULT_CONFIG);
+      })
+      .finally(() => {
+        setLoading(false);
       });
+  }, []);
 
-      if (!response.ok) {
-        throw new Error(`Failed to fetch config: ${response.status}`);
-      }
-
-      const data: SiteConfig = await response.json();
-      
-      // Merge with defaults to ensure all required keys exist
-      const mergedConfig = { ...DEFAULT_CONFIG, ...data };
-      setConfig(mergedConfig);
-      
-      // Apply theme CSS variables to document root
-      applyThemeVariables(mergedConfig);
-      
-    } catch (err) {
-      logger.error('ConfigContext', 'Failed to load site configuration:', err);
-      setError(err instanceof Error ? err : new Error('Unknown error'));
-      
-      // Continue with defaults on error
-      setConfig(DEFAULT_CONFIG);
-      applyThemeVariables(DEFAULT_CONFIG);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const refetch = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    await loadConfig();
+  }, [loadConfig]);
 
   useEffect(() => {
-    fetchConfig();
-  }, []);
+    loadConfig();
+  }, [loadConfig]);
 
   const value: ConfigContextValue = {
     config,
     loading,
     error,
-    refetch: fetchConfig,
+    refetch,
   };
 
   return <ConfigContext.Provider value={value}>{children}</ConfigContext.Provider>;
-}
-
-export function useConfig(): ConfigContextValue {
-  const context = useContext(ConfigContext);
-  if (context === undefined) {
-    throw new Error('useConfig must be used within a ConfigProvider');
-  }
-  return context;
 }
 
 // Helper function to apply theme variables to CSS
@@ -132,40 +103,4 @@ function applyThemeVariables(config: SiteConfig) {
     }
     metaTheme.setAttribute('content', primaryColor);
   }
-}
-
-// Helper hooks for commonly used config values
-export function useSiteName(): string {
-  const { config } = useConfig();
-  return config['site.name'] || DEFAULT_CONFIG['site.name']!;
-}
-
-export function useSiteTagline(): string {
-  const { config } = useConfig();
-  return config['site.tagline'] || DEFAULT_CONFIG['site.tagline']!;
-}
-
-export function useSiteLogo(): string {
-  const { config } = useConfig();
-  const raw = config['site.logo_url'] || DEFAULT_CONFIG['site.logo_url']!;
-  // Ensure og:image is always an absolute URL — social crawlers (Facebook, Twitter,
-  // LinkedIn) silently ignore relative paths.  Prepend the current origin when the
-  // stored value starts with "/" (relative path, e.g. the default "/logo.png").
-  if (typeof window !== 'undefined' && raw.startsWith('/')) {
-    return `${window.location.origin}${raw}`;
-  }
-  return raw;
-}
-
-export function useFeaturedCampaignsCount(): number {
-  const { config } = useConfig();
-  const value = config['homepage.featured_campaigns_count'] || DEFAULT_CONFIG['homepage.featured_campaigns_count'];
-  return parseInt(value!, 10);
-}
-
-export function useCampaignsPerPage(): number {
-  const { config } = useConfig();
-  const value = config['campaigns_page.items_per_page'] || DEFAULT_CONFIG['campaigns_page.items_per_page'];
-  const parsed = parseInt(value!, 10);
-  return parsed > 0 ? parsed : 12; // guard against 0 or NaN from bad config values
 }

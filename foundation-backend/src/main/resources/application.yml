@@ -143,6 +143,19 @@ stripe:
   success-url: ${STRIPE_SUCCESS_URL:http://localhost:5173/donate/success?session_id={CHECKOUT_SESSION_ID}}
   cancel-url: ${STRIPE_CANCEL_URL:http://localhost:5173/donate/cancel}
 
+# Cashfree Payment Gateway. Runtime enable/disable + currency routing live in
+# site_settings (payment.cashfree.enabled, payment.currency_routing); these are
+# credentials/endpoints only. Sandbox base: https://sandbox.cashfree.com/pg —
+# Production base: https://api.cashfree.com/pg
+cashfree:
+  client-id: ${CASHFREE_CLIENT_ID:}
+  client-secret: ${CASHFREE_CLIENT_SECRET:}
+  api-version: ${CASHFREE_API_VERSION:2023-08-01}
+  base-url: ${CASHFREE_BASE_URL:https://sandbox.cashfree.com/pg}
+  mode: ${CASHFREE_MODE:sandbox}
+  return-url: ${CASHFREE_RETURN_URL:http://localhost:5173/donate/success?order_id={order_id}&provider=cashfree}
+  default-customer-phone: ${CASHFREE_DEFAULT_PHONE:9999999999}
+
 
 springdoc:
   swagger-ui:

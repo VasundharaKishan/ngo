@@ -1,8 +1,10 @@
 package com.myfoundation.school.donation;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -28,6 +30,19 @@ public interface DonationRepository extends JpaRepository<Donation, String>, Jpa
     List<Donation> findAllWithCampaign();
     
     List<Donation> findByDonorEmailIgnoreCase(String donorEmail);
+
+    /**
+     * Load a donation with a row lock for status transitions.
+     *
+     * <p>Webhook handlers do read → status check → write; two concurrent
+     * deliveries of the same payment (e.g. Stripe's {@code checkout.session.completed}
+     * and {@code async_payment_succeeded}) would both see PENDING and both send
+     * acknowledgement emails. The pessimistic lock serialises them so the second
+     * transaction sees the final status and skips.</p>
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM Donation d WHERE d.id = :id")
+    Optional<Donation> findByIdForUpdate(@Param("id") String id);
 
     Optional<Donation> findByStripeSessionId(String stripeSessionId);
 

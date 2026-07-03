@@ -6,7 +6,7 @@ import { api, type CampaignPopupDto, type DonatePopupResponse } from '../api';
 import { formatCurrency } from '../utils/currency';
 import { getThumbnailUrl } from '../utils/imageUtils';
 import { IMAGES } from '../config/constants';
-import { useSiteName } from '../contexts/ConfigContext';
+import { useSiteName } from '../contexts/useConfig';
 import logger from '../utils/logger';
 import './FeaturedCampaignModal.css';
 
@@ -66,30 +66,35 @@ export default function FeaturedCampaignModal({ isOpen, onClose }: FeaturedCampa
     [onClose]
   );
 
-  useEffect(() => {
+  // Reset to the loading state each time the modal opens. State is adjusted
+  // during render (see react.dev "Adjusting some state when a prop changes") so
+  // the fetch effect below performs no synchronous setState.
+  const [prevIsOpen, setPrevIsOpen] = useState(false);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
-      fetchDonatePopup();
-    }
-  }, [isOpen]);
-
-  const fetchDonatePopup = async () => {
-    try {
       setLoading(true);
       setError(null);
-      const data: DonatePopupResponse = await api.getDonatePopup();
-      setCampaign(data.campaign);
-
-      if (!data.campaign) {
-        setError('noCampaigns');
-      }
-
-      setLoading(false);
-    } catch (error) {
-      logger.error('FeaturedCampaignModal', 'Error fetching donate popup:', error);
-      setError('loadError');
-      setLoading(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    if (!isOpen) return;
+    api
+      .getDonatePopup()
+      .then((data: DonatePopupResponse) => {
+        setCampaign(data.campaign);
+        if (!data.campaign) {
+          setError('noCampaigns');
+        }
+        setLoading(false);
+      })
+      .catch((error) => {
+        logger.error('FeaturedCampaignModal', 'Error fetching donate popup:', error);
+        setError('loadError');
+        setLoading(false);
+      });
+  }, [isOpen]);
 
   const handleDonate = () => {
     if (campaign) {
@@ -172,11 +177,11 @@ export default function FeaturedCampaignModal({ isOpen, onClose }: FeaturedCampa
                 </div>
                 <div className="modal-progress-stats">
                   <div className="modal-stat">
-                    <span className="modal-stat-value">{formatCurrency(campaign.currentAmount, campaign.currency.toLowerCase() as any, { decimals: 0 })}</span>
+                    <span className="modal-stat-value">{formatCurrency(campaign.currentAmount, campaign.currency.toLowerCase(), { decimals: 0 })}</span>
                     <span className="modal-stat-label">{t('campaign.raised')}</span>
                   </div>
                   <div className="modal-stat">
-                    <span className="modal-stat-value">{formatCurrency(campaign.targetAmount, campaign.currency.toLowerCase() as any, { decimals: 0 })}</span>
+                    <span className="modal-stat-value">{formatCurrency(campaign.targetAmount, campaign.currency.toLowerCase(), { decimals: 0 })}</span>
                     <span className="modal-stat-label">{t('campaign.goal')}</span>
                   </div>
                   <div className="modal-stat">

@@ -1,7 +1,8 @@
 import { sanitizeHtml } from '../utils/sanitize';
 import { Helmet } from 'react-helmet-async';
 import { useCMSContent } from '../hooks/useCMSContent';
-import { useSiteName, useSiteLogo, useConfig } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo, useConfig } from '../contexts/useConfig';
+import { resetConsent } from '../utils/consent';
 import './LegalPage.css';
 
 export default function CookiesPage() {
@@ -109,7 +110,19 @@ export default function CookiesPage() {
       <section>
         <h2>Your Consent</h2>
         <p>
-          By continuing to use our website, you consent to our use of cookies as described in this policy. You can withdraw your consent at any time by deleting cookies from your browser.
+          Analytics cookies are only set after you choose “Accept” on the cookie banner.
+          If you decline, we do not load analytics or session-recording tools. You can
+          change your choice at any time:
+        </p>
+        <p>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => resetConsent()}
+            style={{ cursor: 'pointer' }}
+          >
+            Manage cookie preferences
+          </button>
         </p>
       </section>
 

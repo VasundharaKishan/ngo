@@ -34,16 +34,23 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, // 3MB
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/api\.*/i,
+            // Same-origin public read-only endpoints only. The old pattern
+            // (^https://api.*) matched a hostname that never exists here, so the
+            // rule was dead. Donation/checkout/admin APIs are deliberately NOT
+            // cached — stale responses there are worse than a network error.
+            urlPattern: ({ url, request, sameOrigin }: { url: URL; request: Request; sameOrigin: boolean }) =>
+              request.method === 'GET' &&
+              sameOrigin &&
+              url.pathname.startsWith('/api/public/'),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api-cache',
               expiration: {
-                maxEntries: 10,
+                maxEntries: 30,
                 maxAgeSeconds: 60 * 5 // 5 minutes
               },
               cacheableResponse: {
-                statuses: [0, 200]
+                statuses: [200]
               }
             }
           },
@@ -98,28 +105,22 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          'admin': [
-            './src/pages/Dashboard.tsx',
-            './src/pages/Donations.tsx',
-            './src/pages/Campaigns.tsx',
-            './src/pages/Categories.tsx',
-            './src/pages/AdminUsers.tsx',
-            './src/pages/AdminSettingsConsolidated.tsx',
-            './src/pages/AdminContactSettings.tsx',
-            './src/pages/AdminDonatePopupSettings.tsx',
-            './src/pages/AdminCMS.tsx',
-            './src/pages/AdminLogin.tsx',
-            './src/pages/AdminCampaignForm.tsx',
-            './src/pages/PasswordSetup.tsx'
-          ],
-          'public': [
-            './src/pages/Home.tsx',
-            './src/pages/CampaignList.tsx',
-            './src/pages/CampaignDetail.tsx',
-            './src/pages/DonationForm.tsx'
-          ]
+        // Function form: the object form's bare-specifier matching missed
+        // react-dom/client, leaving ~93KB gzip of react-dom in the entry chunk
+        // where it busts the cache on every deploy. @sentry/* is deliberately
+        // NOT assigned a chunk — it is only ever imported dynamically, so
+        // Rollup emits it as an async chunk loaded off the critical path.
+        manualChunks(id: string) {
+          if (id.includes('node_modules')) {
+            if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom)\//.test(id)) {
+              return 'react-vendor'
+            }
+            return undefined
+          }
+          // Pages are all lazy() routes — letting Rollup chunk them naturally
+          // avoids a chunk-graph edge that made the entry modulepreload the
+          // whole admin bundle on the public homepage (measured in Lighthouse).
+          return undefined
         }
       }
     },

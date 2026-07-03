@@ -16,7 +16,8 @@ import java.time.Instant;
 
 /**
  * Single-row entity for the editorial hero block at the top of the public home page.
- * Distinct from {@code HeroSlide} (carousel) — this is one headline + CTA panel, not a set.
+ * One headline + CTA panel, not a set. (The old hero-slides carousel and its
+ * {@code HeroSlide} entity were removed 2026-07 — nothing ever rendered them.)
  */
 @Entity
 @Table(name = "hero_panel")

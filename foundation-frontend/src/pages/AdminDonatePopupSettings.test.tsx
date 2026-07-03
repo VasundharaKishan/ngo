@@ -7,7 +7,7 @@ import { api, getDonatePopupSettings, updateDonatePopupSettings } from '../api';
 const mockNavigate = vi.fn();
 const mockToast = vi.fn();
 
-vi.mock('../components/ToastProvider', () => ({
+vi.mock('../components/useToast', () => ({
   useToast: () => mockToast,
 }));
 

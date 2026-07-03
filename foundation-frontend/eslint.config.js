@@ -21,6 +21,22 @@ export default defineConfig([
     },
     rules: {
       'no-console': ['warn', { allow: ['warn', 'error'] }],
+      // Underscore prefix marks intentionally-unused values (destructuring
+      // rest, ignored callback args) — the conventional escape hatch.
+      '@typescript-eslint/no-unused-vars': ['error', {
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        destructuredArrayIgnorePattern: '^_',
+        caughtErrors: 'none',
+      }],
+    },
+  },
+  {
+    // Tests routinely cast mocks and window with `any`; keep the rule strict
+    // for production code only.
+    files: ['**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
     },
   },
 ])

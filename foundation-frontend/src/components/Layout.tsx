@@ -8,7 +8,7 @@ import './Layout.css';
 import FeaturedCampaignModal from './FeaturedCampaignModal';
 import ErrorBoundary from './ErrorBoundary';
 import AnnouncementBar from './AnnouncementBar';
-import { useSiteName, useSiteLogo } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo } from '../contexts/useConfig';
 import { useRegistrationInfo, footerDisclosureFor } from '../hooks/useRegistrationInfo';
 import { useDonationPresets } from '../hooks/useDonationPresets';
 import { API_BASE_URL } from '../api';
@@ -51,6 +51,34 @@ function logoInitials(name: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase();
 }
 
+/* ── Logo block shared between header and footer ── */
+interface LogoMarkProps {
+  small?: boolean;
+  logoUrl: string | null;
+  siteName: string;
+  initials: string;
+  logoLine1: string;
+  logoLine2: string;
+}
+
+function LogoMark({ small = false, logoUrl, siteName, initials, logoLine1, logoLine2 }: LogoMarkProps) {
+  return (
+    <>
+      {logoUrl ? (
+        <img src={logoUrl} alt={`${siteName} logo`} className={small ? 'footer-logo-img' : 'logo-img'} width={150} height={100} decoding="async" />
+      ) : (
+        <div className={small ? 'logo-mark logo-mark--sm' : 'logo-mark'} aria-hidden="true">
+          {initials}
+        </div>
+      )}
+      <div className="logo-text">
+        <span className="logo-text-name">{logoLine1}</span>
+        {logoLine2 && <span className="logo-text-sub">{logoLine2}</span>}
+      </div>
+    </>
+  );
+}
+
 /* ── Interpolate {year} and {siteName} in footer template strings ── */
 function interpolateFooterText(template: string, siteName: string): string {
   return template
@@ -87,8 +115,6 @@ export default function Layout() {
   const [socialLinks, setSocialLinks] = useState<SocialMediaLink[]>([]);
   const [footerConfig, setFooterConfig] = useState<FooterConfig>({});
   const [footerLoading, setFooterLoading] = useState(true);
-  const [showBanner, setShowBanner] = useState(false);
-  const [bannerMessage, setBannerMessage] = useState('');
 
   const siteName = useSiteName();
   const logoUrl = useSiteLogo();
@@ -125,24 +151,6 @@ export default function Layout() {
 
   /* ── data fetching ── */
   useEffect(() => {
-    const loadBannerSettings = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/cms/content/site-settings`);
-        if (response.ok) {
-          const data: Record<string, string> = await response.json();
-          if (data['development_banner'] !== undefined) {
-            setShowBanner(true);
-            setBannerMessage(data['development_banner']);
-          }
-        }
-      } catch (error) {
-        logger.error('Layout', 'Failed to load banner settings:', error);
-      }
-    };
-    loadBannerSettings();
-  }, []);
-
-  useEffect(() => {
     const loadFooterContent = async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/config/public/footer`);
@@ -175,33 +183,10 @@ export default function Layout() {
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
-  /* ── Logo block shared between header and footer ── */
-  const LogoMark = ({ small = false }: { small?: boolean }) => (
-    <>
-      {logoUrl ? (
-        <img src={logoUrl} alt={`${siteName} logo`} className={small ? 'footer-logo-img' : 'logo-img'} />
-      ) : (
-        <div className={small ? 'logo-mark logo-mark--sm' : 'logo-mark'} aria-hidden="true">
-          {initials}
-        </div>
-      )}
-      <div className="logo-text">
-        <span className="logo-text-name">{logoLine1}</span>
-        {logoLine2 && <span className="logo-text-sub">{logoLine2}</span>}
-      </div>
-    </>
-  );
-
   /* ── render ── */
   return (
     <div className="layout">
       <AnnouncementBar />
-      {showBanner && bannerMessage && (
-        <div className="dev-banner">
-          <span>🚧 {bannerMessage}</span>
-        </div>
-      )}
-
       <a href="#main-content" className="skip-to-content">
         {t('footer.skipToContent')}
       </a>
@@ -211,7 +196,7 @@ export default function Layout() {
         <div className="header-inner">
           {/* Logo block — derived from admin site name */}
           <Link to="/" className="site-logo" aria-label="Home" onClick={closeMobileMenu}>
-            <LogoMark />
+            <LogoMark logoUrl={logoUrl} siteName={siteName} initials={initials} logoLine1={logoLine1} logoLine2={logoLine2} />
           </Link>
 
           {/* Desktop nav */}
@@ -220,7 +205,7 @@ export default function Layout() {
             <Link to="/impact" className="nav-link" data-testid="nav-impact">{t('nav.impact')}</Link>
             <Link to="/transparency" className="nav-link" data-testid="nav-transparency">{t('nav.transparency')}</Link>
             <Link to="/about" className="nav-link" data-testid="nav-about">{t('nav.about')}</Link>
-            <Link to="/faq" className="nav-link" data-testid="nav-faq">FAQ</Link>
+            <Link to="/faq" className="nav-link" data-testid="nav-faq">{t('nav.faq', 'FAQ')}</Link>
             <Link to="/contact" className="nav-link" data-testid="nav-contact">{t('nav.contact')}</Link>
           </nav>
 
@@ -252,8 +237,10 @@ export default function Layout() {
             <Link to="/impact" className="nav-mobile-link" onClick={closeMobileMenu}>{t('nav.impact')}</Link>
             <Link to="/transparency" className="nav-mobile-link" onClick={closeMobileMenu}>{t('nav.transparency')}</Link>
             <Link to="/about" className="nav-mobile-link" onClick={closeMobileMenu}>{t('nav.about')}</Link>
-            <Link to="/faq" className="nav-mobile-link" onClick={closeMobileMenu}>FAQ</Link>
+            <Link to="/faq" className="nav-mobile-link" onClick={closeMobileMenu}>{t('nav.faq', 'FAQ')}</Link>
             <Link to="/contact" className="nav-mobile-link" onClick={closeMobileMenu}>{t('nav.contact')}</Link>
+            <div className="nav-mobile-lang">
+            </div>
           </nav>
         )}
       </header>
@@ -272,7 +259,7 @@ export default function Layout() {
             {/* Col 1: Logo + tagline */}
             <div className="footer-brand">
               <Link to="/" className="footer-logo" aria-label="Home">
-                <LogoMark small />
+                <LogoMark small logoUrl={logoUrl} siteName={siteName} initials={initials} logoLine1={logoLine1} logoLine2={logoLine2} />
               </Link>
               <p className="footer-tagline">
                 {footerConfig.tagline || ''}

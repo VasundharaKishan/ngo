@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import PasswordSetup from './PasswordSetup';
-import { API_BASE_URL } from '../api';
 
 const mockNavigate = vi.fn();
 const mockShowToast = vi.fn();
@@ -16,7 +15,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
   };
 });
 
-vi.mock('../components/ToastProvider', () => ({
+vi.mock('../components/useToast', () => ({
   useToast: () => mockShowToast,
 }));
 

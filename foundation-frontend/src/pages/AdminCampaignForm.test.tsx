@@ -12,7 +12,7 @@ vi.mock('../utils/auth', () => ({
   authFetch: (...args: unknown[]) => mockAuthFetch(...args),
 }));
 
-vi.mock('../components/ToastProvider', () => ({
+vi.mock('../components/useToast', () => ({
   useToast: () => mockToast,
 }));
 

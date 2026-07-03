@@ -29,6 +29,10 @@ public class DonationReceiptService {
 
     private final DonationRepository donationRepository;
     private final SiteConfigService siteConfigService;
+    private final com.myfoundation.school.registration.RegistrationInfoService registrationInfoService;
+
+    /** Donations are Indian-tax documents — date them in IST, not UTC. */
+    private static final ZoneId RECEIPT_ZONE = ZoneId.of("Asia/Kolkata");
 
     @Value("${app.mail.from-name:Foundation}")
     private String defaultOrgName;
@@ -118,7 +122,7 @@ public class DonationReceiptService {
 
             // Date
             String dateStr = donation.getCreatedAt() != null
-                    ? donation.getCreatedAt().atZone(ZoneId.of("UTC")).format(DATE_FORMATTER)
+                    ? donation.getCreatedAt().atZone(RECEIPT_ZONE).format(DATE_FORMATTER)
                     : "N/A";
             addTableRow(table, "Date:", dateStr, labelFont, valueFont);
 
@@ -140,9 +144,13 @@ public class DonationReceiptService {
                     ? donation.getCampaign().getTitle() : "General Donation";
             addTableRow(table, "Campaign:", campaignTitle, labelFont, valueFont);
 
-            // Payment Reference
-            if (donation.getStripePaymentIntentId() != null && !donation.getStripePaymentIntentId().isBlank()) {
-                addTableRow(table, "Payment Reference:", donation.getStripePaymentIntentId(), labelFont, valueFont);
+            // Payment Reference — Stripe payment intent or the provider-agnostic
+            // payment id (Cashfree), whichever is present.
+            String paymentRef = donation.getStripePaymentIntentId() != null && !donation.getStripePaymentIntentId().isBlank()
+                    ? donation.getStripePaymentIntentId()
+                    : donation.getProviderPaymentId();
+            if (paymentRef != null && !paymentRef.isBlank()) {
+                addTableRow(table, "Payment Reference:", paymentRef, labelFont, valueFont);
             }
 
             // Status
@@ -159,11 +167,19 @@ public class DonationReceiptService {
 
             document.add(Chunk.NEWLINE);
 
+            // A tax document must never imply an 80G registration that doesn't
+            // exist. Only print the number when the registration record says the
+            // 80G certificate is active; otherwise state the deduction status
+            // plainly so the donor can't mistakenly claim it.
             Font regFont = new Font(Font.HELVETICA, 10, Font.NORMAL, new Color(107, 114, 128));
-            String regNumber = siteConfigService.getConfigValue("org.80g.registration");
-            String regLine = (regNumber != null && !regNumber.isBlank())
-                    ? "80G Registration No: " + regNumber
-                    : "80G Registration No: [As per records]";
+            var registration = registrationInfoService.getCurrent();
+            String regLine;
+            if (registration.isEightyGActive()) {
+                regLine = "80G Registration No: " + registration.getEightyGNumber();
+            } else {
+                regLine = "This donation is not eligible for deduction under Section 80G. "
+                        + "Our 80G registration is in progress.";
+            }
             Paragraph regParagraph = new Paragraph(regLine, regFont);
             regParagraph.setAlignment(Element.ALIGN_LEFT);
             document.add(regParagraph);

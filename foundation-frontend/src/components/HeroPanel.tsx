@@ -53,7 +53,8 @@ function FeaturedCampaignCard({ campaign, onDonate }: { campaign: FeaturedCampai
       <div className="hero-campaign-img">
         <img
           src={campaign.imageUrl ? getThumbnailUrl(campaign.imageUrl) : IMAGES.PLACEHOLDER.CAMPAIGN}
-          alt={campaign.title}
+          alt={campaign.title || 'Featured campaign'}
+          fetchPriority="high"
           onError={(e) => { e.currentTarget.src = IMAGES.PLACEHOLDER.CAMPAIGN; }}
         />
         {campaign.category && (
@@ -104,31 +105,35 @@ function FeaturedCampaignCard({ campaign, onDonate }: { campaign: FeaturedCampai
 }
 
 /* ── Static fallback trust items shown only when API returns nothing ── */
-const FALLBACK_TRUST = [
-  { iconEmoji: '🛡️', title: 'Transparent', description: 'Every donation tracked' },
-  { iconEmoji: '✅', title: 'Direct', description: 'No middlemen' },
-  { iconEmoji: '🔒', title: 'Secure', description: 'Safe & encrypted' },
-  { iconEmoji: '🤝', title: 'Volunteer-led', description: 'Community built' },
+// i18n keys so the fallback strip follows the selected language.
+const FALLBACK_TRUST_KEYS = [
+  { iconEmoji: '🛡️', titleKey: 'sections.trustTransparent', descKey: 'sections.trustTransparentDesc' },
+  { iconEmoji: '✅', titleKey: 'sections.trustDirect', descKey: 'sections.trustDirectDesc' },
+  { iconEmoji: '🔒', titleKey: 'sections.trustSecure', descKey: 'sections.trustSecureDesc' },
+  { iconEmoji: '🤝', titleKey: 'sections.trustVolunteer', descKey: 'sections.trustVolunteerDesc' },
 ];
 
 /* ── Main export ── */
 export default function HeroPanel() {
+  const { t } = useTranslation();
   const { loading, panel } = useHeroPanel();
   const { loading: campaignLoading, campaign: featuredCampaign } = useFeaturedCampaign();
   const { loading: badgesLoading, badges } = useTrustBadges();
 
   // Use live hero content or sensible defaults
-  const headline = (panel as PublicHeroPanel)?.headline ?? 'Support families building their way out of poverty.';
+  const headline = (panel as PublicHeroPanel)?.headline ?? t('sections.heroHeadline');
   const subtitle = (panel as PublicHeroPanel)?.subtitle ?? '';
   const eyebrow = (panel as PublicHeroPanel)?.eyebrow ?? '';
-  const ctaLabel = (panel as PublicHeroPanel)?.primaryCtaLabel ?? 'Donate now';
+  const ctaLabel = (panel as PublicHeroPanel)?.primaryCtaLabel ?? t('sections.heroCtaPrimary');
   const ctaHref = (panel as PublicHeroPanel)?.primaryCtaHref ?? '/campaigns';
-  const secondaryCtaLabel = (panel as PublicHeroPanel)?.secondaryCtaLabel ?? 'See the impact';
+  const secondaryCtaLabel = (panel as PublicHeroPanel)?.secondaryCtaLabel ?? t('sections.heroCtaSecondary');
   const secondaryCtaHref = (panel as PublicHeroPanel)?.secondaryCtaHref ?? '/impact';
 
   // Trust strip: admin-managed badges filtered for strip display, fallback to static defaults
   const stripBadges = badges?.filter(b => b.showInStrip) ?? [];
-  const trustItems = (!badgesLoading && stripBadges.length > 0) ? stripBadges : FALLBACK_TRUST;
+  const trustItems = (!badgesLoading && stripBadges.length > 0)
+    ? stripBadges
+    : FALLBACK_TRUST_KEYS.map((b) => ({ iconEmoji: b.iconEmoji, title: t(b.titleKey), description: t(b.descKey) }));
 
   return (
     <section className="hero-section" data-hero-source={panel ? 'live' : 'fallback'}>

@@ -50,6 +50,9 @@ class EmailServiceTest {
     @Mock
     private MimeMessage mimeMessage;
 
+    @Mock
+    private com.myfoundation.school.emailoutbox.EmailOutboxService emailOutbox;
+
     @InjectMocks
     private EmailService emailService;
 
@@ -355,7 +358,7 @@ class EmailServiceTest {
     @Test
     void emails_HandlesNullMailSender() {
         // Edge case: if mailSender is null (misconfiguration)
-        EmailService serviceWithNullSender = new EmailService(null, null, null);
+        EmailService serviceWithNullSender = new EmailService(null, null, null, null);
         ReflectionTestUtils.setField(serviceWithNullSender, "frontendUrl", "http://localhost:5173");
         ReflectionTestUtils.setField(serviceWithNullSender, "fromAccountAlerts", "test@example.com");
         ReflectionTestUtils.setField(serviceWithNullSender, "fromName", "Test");

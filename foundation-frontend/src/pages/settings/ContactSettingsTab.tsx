@@ -45,7 +45,7 @@ const ContactSettingsTab = forwardRef<TabRef, ContactSettingsTabProps>(({ showTo
     }));
   };
 
-  const updateLocation = (index: number, field: keyof ContactLocation, value: any) => {
+  const updateLocation = <K extends keyof ContactLocation>(index: number, field: K, value: ContactLocation[K]) => {
     setContactInfo(prev => ({
       ...prev,
       locations: prev.locations.map((loc, i) =>

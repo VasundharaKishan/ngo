@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
-import { useSiteName } from '../contexts/ConfigContext';
+import { useSiteName } from '../contexts/useConfig';
 import './NotFound.css';
 
 export default function NotFound() {

@@ -62,9 +62,6 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    @Autowired(required = false)
-    private CsrfDebugFilter csrfDebugFilter;
-
     // Constructor for dependency injection
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
@@ -110,6 +107,8 @@ public class SecurityConfig {
                     "/api/auth/reset-password/**",
                     "/api/donations/stripe/create",  // Public donation endpoint
                     "/api/donations/stripe/webhook", // Stripe webhooks can't send CSRF tokens
+                    "/api/donations/checkout",       // Public provider-agnostic donation endpoint
+                    "/api/donations/cashfree/webhook", // Cashfree webhooks can't send CSRF tokens
                     "/api/public/privacy/**",        // Public GDPR erasure request form
                     "/api/public/contact"            // Public contact form (unauthenticated users can't obtain CSRF tokens)
                 )
@@ -125,6 +124,8 @@ public class SecurityConfig {
                     .requestMatchers("/api/settings/public/**").permitAll()
                     .requestMatchers("/api/public/**").permitAll()
                     .requestMatchers("/api/donations/stripe/**").permitAll()
+                    .requestMatchers("/api/donations/cashfree/**").permitAll()
+                    .requestMatchers("/api/donations/checkout", "/api/donations/checkout/verify").permitAll()
                     .requestMatchers("/api/donations/*/receipt").permitAll()
                     
                     // Auth endpoints
@@ -186,27 +187,22 @@ public class SecurityConfig {
                 String cspPolicy =
                         "default-src 'self'; " +
                         "img-src 'self' data: https:; " +
-                        "script-src 'self' https://challenges.cloudflare.com; " +
+                        "script-src 'self' https://challenges.cloudflare.com https://sdk.cashfree.com; " +
                         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
                         "font-src 'self' data: https://fonts.gstatic.com; " +
-                        "connect-src 'self' https://api.stripe.com https://challenges.cloudflare.com; " +
-                        "frame-src https://js.stripe.com https://hooks.stripe.com; " +
+                        "connect-src 'self' https://api.stripe.com https://challenges.cloudflare.com https://api.cashfree.com https://sandbox.cashfree.com; " +
+                        "frame-src https://js.stripe.com https://hooks.stripe.com https://sdk.cashfree.com; " +
                         "frame-ancestors 'none'; " +
                         "object-src 'none'; " +
                         "base-uri 'self'; " +
                         "form-action 'self'";
                 headers.contentSecurityPolicy(csp -> csp.policyDirectives(cspPolicy));
                 headers.permissionsPolicy(policy -> policy
-                    .policy("geolocation=(), microphone=(), camera=(), payment=(self \"https://js.stripe.com\"), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), fullscreen=(self)"));
+                    .policy("geolocation=(), microphone=(), camera=(), payment=(self \"https://js.stripe.com\" \"https://sdk.cashfree.com\"), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), fullscreen=(self)"));
             })
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterAfter(new CsrfCookieFilter(cookieSecure), org.springframework.security.web.csrf.CsrfFilter.class);
-        
-        // Only add CSRF debug filter if it's available (dev/local profiles)
-        if (csrfDebugFilter != null) {
-            http.addFilterAfter(csrfDebugFilter, org.springframework.security.web.csrf.CsrfFilter.class);
-        }
-        
+
         return http.build();
     }
     
