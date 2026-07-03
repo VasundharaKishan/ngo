@@ -19,7 +19,7 @@ formation agent review the constitution before filing.
 | Decision | Requirement | Notes |
 |---|---|---|
 | Company name | Must be distinctive; CLGs normally end in "Company Limited by Guarantee" (exemption possible for charities) | Check availability in CORE search after creating your account (core.cro.ie). Prepare 2 alternates. |
-| Directors | **Minimum 2**, at least one **EEA-resident** | If no EEA-resident director: a Section 137 insurance bond (~€25,000 cover, ~€2k cost) instead. An Irish co-director solves this cleanly. |
+| Directors / trustees | CRO minimum is 2, but **plan for 3+, majority unrelated to each other** — the Charities Regulator expects this of charity trustee boards and registration stalls without it. At least one director **EEA-resident** | If no EEA-resident director: a Section 137 insurance bond (~€25,000 cover, ~€2k cost) instead. An Irish co-director solves this cleanly. Recruit the third (unrelated) trustee now — it is the decision most founders discover late. |
 | Company secretary | Required; may be one of the directors (but not a sole director) | Formation agents offer this as a service. |
 | Registered office | A physical address **in Ireland** | Not a PO box. Agents provide registered-office service if you have no address yet. |
 | Members | CLG has members (not shareholders); liability limited to a guarantee (min €1) | Directors are typically also the first members. |
