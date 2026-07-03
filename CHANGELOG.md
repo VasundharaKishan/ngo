@@ -3,7 +3,10 @@
 Running log of changes made during the production-readiness effort. Newest first
 within each section. (Work before 2026-07-02 is in git history.)
 
-## Unreleased (working tree — not yet committed)
+## Pushed 2026-07-03 — commit ccf317f, PR #28 (fix/prod-blockers → main)
+
+All of the below is included in ccf317f. Local gates at push time: frontend 468
+tests + coverage thresholds green, backend 613, Playwright 240 (6 browsers).
 
 ### 2026-07-02/03 — pre-existing on this branch (verified, uncommitted)
 - **Compliance**: entity-configurable legal layer — `foreign_donations_gated` +
