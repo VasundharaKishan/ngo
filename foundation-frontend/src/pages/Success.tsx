@@ -5,14 +5,14 @@ import { Helmet } from 'react-helmet-async';
 import { RiDownloadLine } from 'react-icons/ri';
 import { API_BASE_URL } from '../api';
 import { API_ENDPOINTS } from '../config/constants';
-import { useSiteName } from '../contexts/ConfigContext';
+import { useSiteName } from '../contexts/useConfig';
 import { trackEvent } from '../utils/analytics';
+import { formatCurrency } from '../utils/currency';
 import './Success.css';
 
 interface DonationDetails {
   id: string;
   donorName: string;
-  donorEmail: string;
   amount: number;
   currency: string;
   status: 'PENDING' | 'SUCCESS' | 'FAILED';
@@ -20,31 +20,26 @@ interface DonationDetails {
   receiptToken?: string;
 }
 
-function formatAmount(amount: number, currency: string): string {
-  const symbols: Record<string, string> = {
-    usd: '$', eur: '€', gbp: '£', inr: '₹',
-  };
-  const value = (amount / 100).toFixed(2);
-  const symbol = symbols[currency?.toLowerCase()] || currency?.toUpperCase() + ' ';
-  return `${symbol}${value}`;
-}
-
 export default function Success() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
+  // Stripe returns ?session_id=...; Cashfree returns ?order_id=...&provider=cashfree
   const sessionId = searchParams.get('session_id');
+  const orderId = searchParams.get('order_id');
+  const provider = sessionId ? 'stripe' : searchParams.get('provider') || (orderId ? 'cashfree' : null);
+  const reference = sessionId || orderId;
   const [donation, setDonation] = useState<DonationDetails | null>(null);
-  const [loading, setLoading] = useState(!!sessionId);
+  const [loading, setLoading] = useState(!!reference);
   const [error, setError] = useState(false);
   const siteName = useSiteName();
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (!reference || !provider) return;
 
     const verifyDonation = async () => {
       try {
         const res = await fetch(
-          `${API_BASE_URL}/donations/stripe/verify?sessionId=${encodeURIComponent(sessionId)}`
+          `${API_BASE_URL}/donations/checkout/verify?provider=${encodeURIComponent(provider)}&reference=${encodeURIComponent(reference)}`
         );
         if (!res.ok) {
           setError(true);
@@ -52,6 +47,11 @@ export default function Success() {
           return;
         }
         const data: DonationDetails = await res.json();
+        if (!data.id) {
+          setError(true);
+          setLoading(false);
+          return;
+        }
         if (data.status === 'SUCCESS') {
           trackEvent('purchase', 'donation', data.campaignTitle, data.amount);
         }
@@ -64,10 +64,10 @@ export default function Success() {
     };
 
     verifyDonation();
-  }, [sessionId]);
+  }, [reference, provider]);
 
-  // No session_id in URL — this page was opened directly, not from Stripe
-  if (!sessionId) {
+  // No payment reference in URL — this page was opened directly, not from a gateway
+  if (!reference) {
     return (
       <div className="container">
         <Helmet>
@@ -103,11 +103,9 @@ export default function Success() {
   }
 
   const handleDownloadReceipt = () => {
-    if (!donation) return;
+    if (!donation?.receiptToken) return;
     const receiptPath = API_ENDPOINTS.DONATIONS.RECEIPT(donation.id);
-    const url = donation.receiptToken
-      ? `${API_BASE_URL}${receiptPath}?token=${encodeURIComponent(donation.receiptToken)}`
-      : `${API_BASE_URL}${receiptPath}?email=${encodeURIComponent(donation.donorEmail)}`;
+    const url = `${API_BASE_URL}${receiptPath}?token=${encodeURIComponent(donation.receiptToken)}`;
     const link = document.createElement('a');
     link.href = url;
     link.target = '_blank';
@@ -117,36 +115,34 @@ export default function Success() {
     document.body.removeChild(link);
   };
 
+  // Verification failed (or returned nothing usable) — don't claim success.
+  const showUnknown = !donation;
   const isFailed = donation?.status === 'FAILED';
   const isPending = donation?.status === 'PENDING';
-  const canDownloadReceipt = donation?.status === 'SUCCESS' && donation?.donorEmail;
+  const canDownloadReceipt = donation?.status === 'SUCCESS' && !!donation?.receiptToken;
+
+  const title = showUnknown
+    ? t('donation.pendingTitle', 'Payment pending')
+    : isFailed
+    ? t('donation.failedTitle', 'Payment failed')
+    : isPending
+    ? t('donation.pendingTitle', 'Payment pending')
+    : t('donation.successTitle');
 
   return (
     <div className="container">
       <Helmet>
-        <title>
-          {isFailed
-            ? t('donation.failedTitle', 'Payment failed')
-            : isPending
-            ? t('donation.pendingTitle', 'Payment pending')
-            : t('donation.successTitle')} | {siteName}
-        </title>
+        <title>{title} | {siteName}</title>
         <meta name="robots" content="noindex" />
       </Helmet>
       <div className="status-page">
         <div
           className="success-icon"
-          style={isFailed ? { color: '#dc2626' } : isPending ? { color: '#d97706' } : undefined}
+          style={isFailed ? { color: '#dc2626' } : (isPending || showUnknown) ? { color: '#d97706' } : undefined}
         >
-          {isFailed ? '✗' : isPending ? '⏳' : '✓'}
+          {isFailed ? '✗' : (isPending || showUnknown) ? '⏳' : '✓'}
         </div>
-        <h1>
-          {isFailed
-            ? t('donation.failedTitle', 'Payment failed')
-            : isPending
-            ? t('donation.pendingTitle', 'Payment pending')
-            : t('donation.successTitle')}
-        </h1>
+        <h1>{title}</h1>
 
         {donation && (
           <div className="donation-details" style={{
@@ -158,7 +154,7 @@ export default function Success() {
             textAlign: 'left',
           }}>
             <p style={{ margin: '0.35rem 0', color: '#334155' }}>
-              <strong>{t('donation.amountLabel')}</strong> {formatAmount(donation.amount, donation.currency)}
+              <strong>{t('donation.amountLabel')}</strong> {formatCurrency(donation.amount, donation.currency)}
             </p>
             <p style={{ margin: '0.35rem 0', color: '#334155' }}>
               <strong>{t('donation.campaignLabel')}</strong> {donation.campaignTitle}
@@ -183,15 +179,11 @@ export default function Success() {
           </div>
         )}
 
-        {error && (
+        {showUnknown && (
           <p className="message" style={{ color: '#d97706' }}>
-            {t('donation.verifyError')}
-          </p>
-        )}
-
-        {!donation && !error && (
-          <p className="message">
-            {t('donation.genericSuccess')}
+            {error
+              ? t('donation.verifyError')
+              : t('donation.verifyingMessage')}
           </p>
         )}
 
@@ -208,7 +200,7 @@ export default function Success() {
                 cursor: 'pointer',
               }}
             >
-              <RiDownloadLine /> Download Receipt (PDF)
+              <RiDownloadLine /> {t('donation.downloadReceipt', 'Download Receipt (PDF)')}
             </button>
           </div>
         )}

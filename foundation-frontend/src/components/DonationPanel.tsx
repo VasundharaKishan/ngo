@@ -62,7 +62,11 @@ export default function DonationPanel() {
 
   /* Use defaultAmount once loaded, only if user hasn't selected yet */
   const effectiveSelected = selectedAmountRupees ?? defaultAmountRupees;
-  const activeAmountRupees = customAmount ? Number(customAmount) : effectiveSelected;
+  const customAmountNumber = Number(customAmount);
+  const activeAmountRupees =
+    customAmount && Number.isFinite(customAmountNumber) && customAmountNumber > 0
+      ? customAmountNumber
+      : effectiveSelected;
 
   const selectedPreset = presets.find(p => p.amountRupees === activeAmountRupees);
   const impactText = selectedPreset?.label ?? '';
@@ -160,7 +164,7 @@ export default function DonationPanel() {
             )}
 
             {/* CTA */}
-            <Link to={`/donate?amount=${activeAmountRupees * 100}&monthly=${isMonthly}`} className="donation-cta-btn">
+            <Link to={`/donate?amount=${Math.round(activeAmountRupees * 100)}&monthly=${isMonthly}`} className="donation-cta-btn">
               Proceed to secure payment <ArrowIcon />
             </Link>
 

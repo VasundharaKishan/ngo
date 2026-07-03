@@ -11,7 +11,7 @@ vi.mock('../utils/auth', () => ({
   authFetch: (...args: unknown[]) => mockAuthFetch(...args),
 }));
 
-vi.mock('../components/ToastProvider', () => ({
+vi.mock('../components/useToast', () => ({
   useToast: () => mockToast,
 }));
 
@@ -79,14 +79,6 @@ describe('AdminSettingsConsolidated', () => {
     disclaimerText: '',
   };
 
-  const bannerPayload = [
-    {
-      key: 'development_banner',
-      value: 'Website is under development',
-      active: true,
-    },
-  ];
-
   const setupMockResponses = (options?: { settings?: typeof baseSettingsPayload }) => {
     const settingsData = options?.settings ?? baseSettingsPayload;
 
@@ -103,9 +95,6 @@ describe('AdminSettingsConsolidated', () => {
       if (url.endsWith('/admin/config/footer')) {
         return { ok: true, json: () => Promise.resolve(footerPayload) };
       }
-      if (url.endsWith('/admin/cms/content/section/site-settings')) {
-        return { ok: true, json: () => Promise.resolve(bannerPayload) };
-      }
       return { ok: true, json: () => Promise.resolve({}) };
     });
   };
@@ -121,7 +110,6 @@ describe('AdminSettingsConsolidated', () => {
     expect(screen.getByRole('heading', { name: /General Settings/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Contact$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Footer$/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Banner$/ })).toBeInTheDocument();
   });
 
   it('saves updated general settings', async () => {
@@ -169,9 +157,6 @@ describe('AdminSettingsConsolidated', () => {
       if (url.endsWith('/admin/config/footer')) {
         return { ok: true, json: () => Promise.resolve(footerPayload) };
       }
-      if (url.endsWith('/admin/cms/content/section/site-settings')) {
-        return { ok: true, json: () => Promise.resolve(bannerPayload) };
-      }
       return { ok: true, json: () => Promise.resolve({}) };
     });
 
@@ -195,16 +180,6 @@ describe('AdminSettingsConsolidated', () => {
     await screen.findByRole('heading', { name: /General Settings/ });
     fireEvent.click(screen.getByTestId('settings-tab-footer'));
     await waitFor(() => expect(screen.getByRole('heading', { name: /Footer Configuration/ })).toBeInTheDocument());
-  });
-
-  it('switches to Banner tab and shows banner form', async () => {
-    seedAuthUser();
-    setupMockResponses();
-    renderPage();
-    await screen.findByRole('heading', { name: /General Settings/ });
-    fireEvent.click(screen.getByTestId('settings-tab-banner'));
-    // Banner tab content should render
-    await waitFor(() => expect(screen.queryByRole('heading', { name: /General Settings/ })).toBeNull());
   });
 
   it('saves contact settings', async () => {

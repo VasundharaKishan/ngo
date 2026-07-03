@@ -16,23 +16,34 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
-          cache-dependency-path: playwright-tests/package-lock.json
+          cache-dependency-path: |
+            playwright-tests/package-lock.json
+            foundation-frontend/package-lock.json
 
-      - name: Install dependencies
+      # The Playwright webServer boots the Vite dev server from
+      # foundation-frontend, so its dependencies must be installed too.
+      - name: Install frontend dependencies
+        working-directory: foundation-frontend
+        run: npm ci
+
+      - name: Install test dependencies
         working-directory: playwright-tests
-        run: npm install
+        run: npm ci
 
       - name: Install Playwright browsers
         working-directory: playwright-tests
-        run: npm run install-browsers
+        # Only Chromium is exercised on PRs (mobile-chrome emulates a Pixel 5
+        # on the Chromium engine), so skip the Firefox/WebKit downloads.
+        run: npx playwright install --with-deps chromium
 
-      - name: Run Playwright tests
+      - name: Run Playwright tests (chromium + mobile-chrome)
         working-directory: playwright-tests
-        run: npm run test:e2e
+        run: npx playwright test --project=chromium --project=mobile-chrome
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:5173
 
       - name: Upload Playwright report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report

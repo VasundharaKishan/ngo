@@ -5,7 +5,7 @@ import CampaignDetail from './CampaignDetail';
 import { api } from '../api';
 import type { Campaign } from '../api';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: vi.fn(() => 'Test Foundation'),
   useSiteLogo: vi.fn(() => ''),
   useConfig: vi.fn(() => ({ config: {}, loading: false, error: null, refetch: vi.fn() })),

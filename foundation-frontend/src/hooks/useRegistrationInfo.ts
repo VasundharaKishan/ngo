@@ -19,7 +19,11 @@ export interface PublicRegistration {
   registrationNumber: string | null;
   eightyGActive: boolean;
   fcraActive: boolean;
+  /** True when the donation form may offer non-INR currencies (gate off, or FCRA active). */
+  foreignCurrencyEnabled: boolean;
   disclosureOverride: string | null;
+  /** Admin-authored donation-form tax note; null falls back to the built-in 80G wording. */
+  taxNote: string | null;
 }
 
 const DEFAULT_DISCLOSURES: Record<PublicRegistrationStatus, string> = {
@@ -51,7 +55,9 @@ async function fetchRegistration(): Promise<PublicRegistration> {
         registrationNumber: null,
         eightyGActive: false,
         fcraActive: false,
+        foreignCurrencyEnabled: false,
         disclosureOverride: null,
+        taxNote: null,
       };
       cached = fallback;
       return fallback;

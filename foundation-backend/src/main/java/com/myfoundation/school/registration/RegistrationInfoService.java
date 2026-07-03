@@ -65,6 +65,11 @@ public class RegistrationInfoService {
         current.setAppliedDate(request.appliedDate());
         current.setApprovedDate(request.approvedDate());
         current.setDisclosureOverride(trimToNull(request.disclosureOverride()));
+        current.setTaxNoteOverride(trimToNull(request.taxNoteOverride()));
+        // Null means "leave unchanged" — protects against older admin clients resetting the gate.
+        if (request.foreignDonationsGated() != null) {
+            current.setForeignDonationsGated(request.foreignDonationsGated());
+        }
 
         // Certificate-bound fields are only meaningful when APPROVED.
         // Silently clear them otherwise — defence in depth against stale numbers leaking to public.

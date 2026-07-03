@@ -375,6 +375,14 @@
   min-height: 420px;
 }
 
+/* Reserve the final card's height while data loads — the skeleton only had the
+   image's aspect-ratio, so the arriving text block shifted everything below it
+   on mobile (measured CLS 0.36 → the card swap was the whole budget). 426px is
+   the rendered card height at a 375px viewport. */
+.hero-campaign-card--loading {
+  min-height: 426px;
+}
+
 /* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
   .ticker {

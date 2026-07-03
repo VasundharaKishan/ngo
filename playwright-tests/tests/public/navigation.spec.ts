@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { acceptCookieConsent, navigateToCampaigns } from '../helpers/api-mocks';
 
 const mockCampaigns = [
   {
@@ -140,18 +141,16 @@ test.describe('Public navigation and campaigns', () => {
   };
 
   test('homepage -> campaign list -> detail navigation', async ({ page }) => {
+    await acceptCookieConsent(page);
     await stubConfig(page);
     await stubStaticCms(page);
     await stubCampaignRoutes(page);
 
     await page.goto('/');
     await expect(page.getByTestId('site-header')).toBeVisible();
-    await expect(page.getByTestId('nav-campaigns')).toBeVisible();
 
-    await Promise.all([
-      page.waitForURL('**/campaigns'),
-      page.getByTestId('nav-campaigns').click(),
-    ]);
+    // Uses the desktop nav link or the mobile hamburger menu as appropriate
+    await navigateToCampaigns(page);
 
     await expect(page.getByTestId('campaign-list')).toBeVisible();
     await expect(page.getByTestId('campaign-card')).toHaveCount(2);

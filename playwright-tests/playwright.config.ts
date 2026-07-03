@@ -24,7 +24,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     headless: true,
-    viewport: { width: 1280, height: 720 }
+    viewport: { width: 1280, height: 720 },
+    // The site honors prefers-reduced-motion (accessibility.css et al.), so this
+    // disables scroll-reveal animations during tests — mobile-safari otherwise
+    // fails clicks on cards that are mid-animation ("element is not stable").
+    // NOTE: reducedMotion is a context option, not a first-class `use` key.
+    contextOptions: { reducedMotion: 'reduce' }
   },
   webServer: {
     command: 'npm run dev -- --host 0.0.0.0 --port 5173',
@@ -48,11 +53,15 @@ export default defineConfig({
     },
     {
       name: 'mobile-chrome',
-      use: { ...devices['Pixel 5'] }
+      use: { ...devices['Pixel 5'] },
+      // The admin console is desktop-only (fixed sidebar layout), so admin
+      // specs are exercised on the desktop projects only.
+      testIgnore: '**/admin/**'
     },
     {
       name: 'mobile-safari',
-      use: { ...devices['iPhone 13'] }
+      use: { ...devices['iPhone 13'] },
+      testIgnore: '**/admin/**'
     }
   ]
 });

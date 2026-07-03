@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
-import { useSiteName, useSiteLogo } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo } from '../contexts/useConfig';
 import { useCMSContent } from '../hooks/useCMSContent';
 import { sanitizeHtml } from '../utils/sanitize';
 import './AboutPage.css';
@@ -11,6 +11,10 @@ export default function AboutPage() {
   const logoUrl = useSiteLogo();
   const { t } = useTranslation();
   const { content, hasCMSContent } = useCMSContent('about');
+  // Per-field CMS overrides (admin → CMS → Page Content, section "about"):
+  // a record's key replaces the matching built-in text; the "body" key replaces
+  // the whole page. Falls back to i18n defaults when no record exists.
+  const cmsOr = (key: string, fallback: string) => content[key] ?? fallback;
 
   return (
     <div className="about-page" data-testid="about-page">
@@ -37,9 +41,9 @@ export default function AboutPage() {
           {/* Hero */}
           <section className="about-hero">
             <div className="about-hero-inner">
-              <h1>{t('about.heroTitle')}</h1>
+              <h1>{cmsOr('heroTitle', t('about.heroTitle'))}</h1>
               <p>
-                {t('about.heroDescription', { siteName })}
+                {cmsOr('heroDescription', t('about.heroDescription', { siteName }))}
               </p>
             </div>
           </section>
@@ -50,18 +54,18 @@ export default function AboutPage() {
               <div className="mission-grid">
                 <div className="mission-card">
                   <span className="mission-icon" aria-hidden="true">&#127919;</span>
-                  <h2>{t('about.mission')}</h2>
-                  <p>{t('about.missionDesc')}</p>
+                  <h2>{cmsOr('mission', t('about.mission'))}</h2>
+                  <p>{cmsOr('missionDesc', t('about.missionDesc'))}</p>
                 </div>
                 <div className="mission-card">
                   <span className="mission-icon" aria-hidden="true">&#127758;</span>
-                  <h2>{t('about.vision')}</h2>
-                  <p>{t('about.visionDesc')}</p>
+                  <h2>{cmsOr('vision', t('about.vision'))}</h2>
+                  <p>{cmsOr('visionDesc', t('about.visionDesc'))}</p>
                 </div>
                 <div className="mission-card">
                   <span className="mission-icon" aria-hidden="true">&#128142;</span>
-                  <h2>{t('about.values')}</h2>
-                  <p>{t('about.valuesDesc')}</p>
+                  <h2>{cmsOr('values', t('about.values'))}</h2>
+                  <p>{cmsOr('valuesDesc', t('about.valuesDesc'))}</p>
                 </div>
               </div>
             </div>

@@ -5,7 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import { fetchDonationsPaginated, refundDonation, authFetch, API_BASE_URL, type DonationPageResponse } from '../api';
 import { usePaginationParams } from '../hooks/usePaginationParams';
 import { useDebounce } from '../hooks/useDebounce';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import { formatDateTime } from '../utils/dateUtils';
 import { TIMING, API_ENDPOINTS } from '../config/constants';
 import logger from '../utils/logger';

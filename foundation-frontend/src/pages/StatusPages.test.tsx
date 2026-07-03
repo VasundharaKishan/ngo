@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import Success from './Success';
 import Cancel from './Cancel';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: () => 'Test Foundation',
   useConfig: () => ({ config: {}, loading: false, refetch: vi.fn() }),
 }));

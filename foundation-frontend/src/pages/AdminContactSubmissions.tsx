@@ -6,11 +6,11 @@
  * archive them, and add an internal note. No editing of the visitor's
  * message — what they wrote is immutable.</p>
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../api';
 import { authFetch } from '../utils/auth';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import logger from '../utils/logger';
 import './AdminContactSubmissions.css';
 
@@ -66,6 +66,25 @@ export default function AdminContactSubmissions() {
   const [noteEdits, setNoteEdits] = useState<Map<number, string>>(new Map());
   const [acting, setActing] = useState(false);
 
+  // Promise-chain loader: all setState happens in async callbacks so the mount
+  // effect performs no synchronous setState (loading already starts true).
+  const load = useCallback((statusParam?: string) => {
+    const qs = statusParam && statusParam !== 'ALL' ? `?status=${statusParam}` : '';
+    return authFetch(`${API_BASE_URL}/admin/contact-submissions${qs}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data: Submission[] = await res.json();
+        setSubmissions(data);
+      })
+      .catch((error) => {
+        logger.error('AdminContactSubmissions', 'Failed to load', error);
+        showToast('Failed to load submissions', 'error');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [showToast]);
+
   useEffect(() => {
     const user = localStorage.getItem('adminUser');
     if (!user) {
@@ -75,21 +94,6 @@ export default function AdminContactSubmissions() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate]);
-
-  const load = async (statusParam?: string) => {
-    try {
-      const qs = statusParam && statusParam !== 'ALL' ? `?status=${statusParam}` : '';
-      const res = await authFetch(`${API_BASE_URL}/admin/contact-submissions${qs}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: Submission[] = await res.json();
-      setSubmissions(data);
-    } catch (error) {
-      logger.error('AdminContactSubmissions', 'Failed to load', error);
-      showToast('Failed to load submissions', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const changeFilter = (f: StatusFilter) => {
     setFilter(f);

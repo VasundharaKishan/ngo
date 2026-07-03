@@ -31,9 +31,12 @@ public class ClientIpExtractor {
     /**
      * Returns the effective client IP.
      *
-     * <p>For requests arriving from a trusted proxy the first entry in
+     * <p>For requests arriving from a trusted proxy the <em>last</em> entry in
      * {@code X-Forwarded-For} is returned, falling back to {@code X-Real-IP},
-     * then {@code remoteAddr}. For all other sources {@code remoteAddr} is
+     * then {@code remoteAddr}. The last entry is the one appended by the
+     * trusted proxy itself; earlier entries are client-supplied and spoofable,
+     * so using them would let an attacker rotate identities to bypass
+     * per-IP rate limits. For all other sources {@code remoteAddr} is
      * returned directly.</p>
      *
      * @param request the incoming HTTP request
@@ -47,7 +50,8 @@ public class ClientIpExtractor {
         if (fromTrustedProxy) {
             String forwardedFor = request.getHeader("X-Forwarded-For");
             if (forwardedFor != null && !forwardedFor.isBlank()) {
-                return forwardedFor.split(",")[0].trim();
+                String[] hops = forwardedFor.split(",");
+                return hops[hops.length - 1].trim();
             }
             String realIp = request.getHeader("X-Real-IP");
             if (realIp != null && !realIp.isBlank()) {

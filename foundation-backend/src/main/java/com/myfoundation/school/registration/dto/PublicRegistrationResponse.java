@@ -18,8 +18,12 @@ public record PublicRegistrationResponse(
         boolean eightyGActive,
         /** True when FCRA-gated foreign-donation flows may be enabled. */
         boolean fcraActive,
+        /** True when the donation form may offer non-INR currencies (gate off, or FCRA active). */
+        boolean foreignCurrencyEnabled,
         /** Optional admin-authored disclosure text; frontend falls back to defaults when null. */
-        String disclosureOverride
+        String disclosureOverride,
+        /** Optional admin-authored donation-form tax note; frontend falls back to 80G defaults when null. */
+        String taxNote
 ) {
     public static PublicRegistrationResponse from(RegistrationInfo r) {
         boolean approved = r.getStatus() == RegistrationStatus.APPROVED;
@@ -28,7 +32,9 @@ public record PublicRegistrationResponse(
                 approved ? r.getRegistrationNumber() : null,
                 r.isEightyGActive(),
                 r.isFcraActive(),
-                r.getDisclosureOverride()
+                r.isForeignCurrencyEnabled(),
+                r.getDisclosureOverride(),
+                r.getTaxNoteOverride()
         );
     }
 }

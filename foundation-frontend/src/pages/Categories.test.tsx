@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Categories from './Categories';
 import { API_BASE_URL } from '../api';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: () => 'Test Foundation',
   useConfig: () => ({ config: {}, loading: false, refetch: vi.fn() }),
 }));
@@ -16,7 +16,7 @@ vi.mock('../utils/auth', () => ({
   authFetch: (...args: unknown[]) => mockAuthFetch(...args),
 }));
 
-vi.mock('../components/ToastProvider', () => ({
+vi.mock('../components/useToast', () => ({
   useToast: () => mockToast,
 }));
 

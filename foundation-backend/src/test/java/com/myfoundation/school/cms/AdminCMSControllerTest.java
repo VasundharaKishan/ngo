@@ -59,12 +59,6 @@ class AdminCMSControllerTest {
     private HomepageStatRepository homepageStatRepository;
 
     @Autowired
-    private SocialMediaRepository socialMediaRepository;
-
-    @Autowired
-    private CarouselImageRepository carouselImageRepository;
-
-    @Autowired
     private CMSContentRepository cmsContentRepository;
 
     private String adminJwt;
@@ -73,8 +67,6 @@ class AdminCMSControllerTest {
     void setUp() {
         testimonialRepository.deleteAll();
         homepageStatRepository.deleteAll();
-        socialMediaRepository.deleteAll();
-        carouselImageRepository.deleteAll();
         cmsContentRepository.deleteAll();
         adminUserRepository.deleteAll();
 
@@ -213,130 +205,6 @@ class AdminCMSControllerTest {
                 .statLabel("Students").statValue("1000").icon("users").displayOrder(1).active(true).build());
 
         mockMvc.perform(delete("/api/admin/cms/stats/" + s.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt).with(csrf()))
-                .andExpect(status().isNoContent());
-    }
-
-    // ===== Social Media Tests (5 endpoints) =====
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void getAllSocialMedia() throws Exception {
-        socialMediaRepository.save(SocialMedia.builder()
-                .platform("Facebook").url("https://facebook.com/test").icon("facebook").displayOrder(1).active(true).build());
-
-        mockMvc.perform(get("/api/admin/cms/social-media").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)));
-    }
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void getSocialMediaById() throws Exception {
-        SocialMedia sm = socialMediaRepository.save(SocialMedia.builder()
-                .platform("Twitter").url("https://twitter.com/test").icon("twitter").displayOrder(1).active(true).build());
-
-        mockMvc.perform(get("/api/admin/cms/social-media/" + sm.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.platform", is("Twitter")));
-    }
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void createSocialMedia() throws Exception {
-        mockMvc.perform(post("/api/admin/cms/social-media")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"platform\":\"Instagram\",\"url\":\"https://instagram.com/test\",\"icon\":\"instagram\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.platform", is("Instagram")));
-    }
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void updateSocialMedia() throws Exception {
-        SocialMedia sm = socialMediaRepository.save(SocialMedia.builder()
-                .platform("Facebook").url("https://facebook.com/test").icon("facebook").displayOrder(1).active(true).build());
-
-        mockMvc.perform(put("/api/admin/cms/social-media/" + sm.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"platform\":\"FB Updated\",\"url\":\"https://fb.com/updated\",\"icon\":\"facebook\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.platform", is("FB Updated")));
-    }
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void deleteSocialMedia() throws Exception {
-        SocialMedia sm = socialMediaRepository.save(SocialMedia.builder()
-                .platform("Facebook").url("https://facebook.com/test").icon("facebook").displayOrder(1).active(true).build());
-
-        mockMvc.perform(delete("/api/admin/cms/social-media/" + sm.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt).with(csrf()))
-                .andExpect(status().isNoContent());
-    }
-
-    // ===== Carousel Tests (5 endpoints) =====
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void getAllCarouselImages() throws Exception {
-        carouselImageRepository.save(CarouselImage.builder()
-                .imageUrl("https://example.com/img1.jpg").altText("Image 1").displayOrder(1).active(true).build());
-
-        mockMvc.perform(get("/api/admin/cms/carousel").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)));
-    }
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void getCarouselImageById() throws Exception {
-        CarouselImage img = carouselImageRepository.save(CarouselImage.builder()
-                .imageUrl("https://example.com/img1.jpg").altText("Image 1").displayOrder(1).active(true).build());
-
-        mockMvc.perform(get("/api/admin/cms/carousel/" + img.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.imageUrl", is("https://example.com/img1.jpg")));
-    }
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void createCarouselImage() throws Exception {
-        mockMvc.perform(post("/api/admin/cms/carousel")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"imageUrl\":\"https://example.com/img2.jpg\",\"altText\":\"Image 2\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.imageUrl", is("https://example.com/img2.jpg")));
-    }
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void updateCarouselImage() throws Exception {
-        CarouselImage img = carouselImageRepository.save(CarouselImage.builder()
-                .imageUrl("https://example.com/img1.jpg").altText("Image 1").displayOrder(1).active(true).build());
-
-        mockMvc.perform(put("/api/admin/cms/carousel/" + img.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"imageUrl\":\"https://example.com/updated.jpg\",\"altText\":\"Updated\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.imageUrl", is("https://example.com/updated.jpg")));
-    }
-
-    @Test
-    @WithMockUser(username = "admin_cms_test", roles = {"ADMIN"})
-    void deleteCarouselImage() throws Exception {
-        CarouselImage img = carouselImageRepository.save(CarouselImage.builder()
-                .imageUrl("https://example.com/img1.jpg").altText("Image 1").displayOrder(1).active(true).build());
-
-        mockMvc.perform(delete("/api/admin/cms/carousel/" + img.getId())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt).with(csrf()))
                 .andExpect(status().isNoContent());
     }

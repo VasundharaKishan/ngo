@@ -39,14 +39,6 @@ const footerConfig = {
   disclaimerText: ''
 };
 
-const bannerContent = [
-  {
-    key: 'development_banner',
-    value: 'This site is under development',
-    active: true
-  }
-];
-
 test.describe('Admin site settings', () => {
   test('updates general settings and shows success toast', async ({ page }) => {
     let lastBatchRequest: Record<string, any> | null = null;
@@ -77,14 +69,6 @@ test.describe('Admin site settings', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(footerConfig),
-      })
-    );
-
-    await page.route('**/admin/cms/content/section/site-settings', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(bannerContent),
       })
     );
 

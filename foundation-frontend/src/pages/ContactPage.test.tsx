@@ -3,9 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import ContactPage from './ContactPage';
-import { API_BASE_URL } from '../api';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: () => 'Test Foundation',
   useSiteLogo: () => 'https://example.com/logo.png',
 }));

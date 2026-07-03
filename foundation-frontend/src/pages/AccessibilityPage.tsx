@@ -1,7 +1,7 @@
 import { sanitizeHtml } from '../utils/sanitize';
 import { Helmet } from 'react-helmet-async';
 import { useCMSContent } from '../hooks/useCMSContent';
-import { useSiteName, useSiteLogo, useConfig } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo, useConfig } from '../contexts/useConfig';
 import './LegalPage.css';
 
 export default function AccessibilityPage() {

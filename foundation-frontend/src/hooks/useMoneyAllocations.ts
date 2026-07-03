@@ -62,10 +62,8 @@ export function useMoneyAllocations(): MoneyAllocationsState {
   );
 
   useEffect(() => {
-    if (cached !== undefined) {
-      setState({ loading: false, allocations: cached });
-      return;
-    }
+    // fetchAllocations() resolves cached values in a microtask, so the module cache
+    // is honoured without a sync setState in the effect body.
     let mounted = true;
     fetchAllocations().then((allocations) => {
       if (mounted) setState({ loading: false, allocations });

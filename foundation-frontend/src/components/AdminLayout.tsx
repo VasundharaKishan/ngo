@@ -15,12 +15,13 @@
  */
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { RiArrowDownSLine, RiArrowRightSLine } from 'react-icons/ri';
 import ErrorBoundary from './ErrorBoundary';
 import logger from '../utils/logger';
 import { API_BASE_URL } from '../api';
 import { TIMING, STORAGE_KEYS } from '../config/constants';
-import { useSiteName, useSiteLogo } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo } from '../contexts/useConfig';
 import '../styles/AdminCommon.css';
 import './AdminLayout.css';
 
@@ -170,12 +171,23 @@ function loadCollapsedState(): Record<string, boolean> {
   }
 }
 
+function loadAdminUser(): { fullName: string; role: string; email: string; username: string } {
+  try {
+    const userStr = localStorage.getItem('adminUser');
+    return userStr
+      ? JSON.parse(userStr)
+      : { fullName: '', role: '', email: '', username: '' };
+  } catch {
+    return { fullName: '', role: '', email: '', username: '' };
+  }
+}
+
 export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { section, page } = useBreadcrumb();
-  const [currentUser, setCurrentUser] = useState({ fullName: '', role: '', email: '', username: '' });
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [currentUser] = useState(loadAdminUser);
+  const isAdmin = currentUser.role === 'ADMIN';
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(loadCollapsedState);
@@ -194,24 +206,25 @@ export default function AdminLayout() {
     });
   }, []);
 
-  // Auto-expand group that contains the active route
-  useEffect(() => {
+  // Auto-expand group that contains the active route. State is adjusted during
+  // render on route change (see react.dev "Adjusting some state when a prop
+  // changes") instead of in an effect.
+  const [expandedForPath, setExpandedForPath] = useState<string | null>(null);
+  if (expandedForPath !== location.pathname) {
+    setExpandedForPath(location.pathname);
     const currentPath = location.pathname;
-    for (const group of NAV_GROUPS) {
-      const hasActiveItem = group.items.some((item) => {
+    const activeGroup = NAV_GROUPS.find((group) =>
+      group.items.some((item) => {
         if (item.end) return currentPath === item.to;
         return currentPath === item.to || currentPath.startsWith(item.to + '/');
-      });
-      if (hasActiveItem && collapsedGroups[group.heading]) {
-        setCollapsedGroups((prev) => {
-          const next = { ...prev, [group.heading]: false };
-          localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(next));
-          return next;
-        });
-        break;
-      }
+      })
+    );
+    if (activeGroup && collapsedGroups[activeGroup.heading]) {
+      const next = { ...collapsedGroups, [activeGroup.heading]: false };
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(next));
+      setCollapsedGroups(next);
     }
-  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   // Session management
   const SESSION_KEY = STORAGE_KEYS.SESSION_ID;
@@ -246,18 +259,6 @@ export default function AdminLayout() {
     sessionStorage.removeItem(SESSION_KEY);
     navigate('/admin/login');
   };
-
-  // Load current user
-  useEffect(() => {
-    try {
-      const userStr = localStorage.getItem('adminUser');
-      const user = userStr ? JSON.parse(userStr) : {};
-      setCurrentUser(user);
-      setIsAdmin(user.role === 'ADMIN');
-    } catch {
-      setCurrentUser({ fullName: '', role: '', email: '', username: '' });
-    }
-  }, []);
 
   // Initialize session
   useEffect(() => {
@@ -341,6 +342,11 @@ export default function AdminLayout() {
 
   return (
     <div className="admin-shell">
+      {/* Admin pages must never be indexed — robots.txt disallow alone doesn't
+          stop indexing of externally-linked URLs. */}
+      <Helmet>
+        <meta name="robots" content="noindex, nofollow" />
+      </Helmet>
       {/* Mobile hamburger */}
       <button
         className="admin-hamburger"

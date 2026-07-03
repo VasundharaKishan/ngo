@@ -20,8 +20,11 @@ public record RegistrationInfoResponse(
         LocalDate appliedDate,
         LocalDate approvedDate,
         String disclosureOverride,
+        boolean foreignDonationsGated,
+        String taxNoteOverride,
         boolean eightyGActive,
         boolean fcraActive,
+        boolean foreignCurrencyEnabled,
         Instant updatedAt,
         String updatedBy
 ) {
@@ -36,8 +39,11 @@ public record RegistrationInfoResponse(
                 r.getAppliedDate(),
                 r.getApprovedDate(),
                 r.getDisclosureOverride(),
+                r.isForeignDonationsGated(),
+                r.getTaxNoteOverride(),
                 r.isEightyGActive(),
                 r.isFcraActive(),
+                r.isForeignCurrencyEnabled(),
                 r.getUpdatedAt(),
                 r.getUpdatedBy()
         );

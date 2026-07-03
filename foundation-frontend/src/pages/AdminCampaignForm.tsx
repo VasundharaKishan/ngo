@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { amountToCents, formatAmountForInput } from '../utils/currency';
 import { getThumbnailUrl } from '../utils/imageUtils';
 import { API_BASE_URL } from '../api';
 import { authFetch } from '../utils/auth';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Spinner from '../components/Spinner';
 import logger from '../utils/logger';
@@ -25,6 +25,13 @@ const CURRENCY_OPTIONS = [
 
 function getCurrencySymbol(code: string): string {
   return CURRENCY_OPTIONS.find(c => c.code === code)?.symbol || '$';
+}
+
+function extractFilename(url: string): string {
+  if (!url) return '';
+  const parts = url.split('/');
+  const name = parts[parts.length - 1];
+  return name?.includes('.') ? name : '';
 }
 
 export default function AdminCampaignForm() {
@@ -55,6 +62,59 @@ export default function AdminCampaignForm() {
     active: true
   });
 
+  // Promise-chain loaders: all setState happens in async callbacks so the
+  // mount effect performs no synchronous setState.
+  const loadCategories = useCallback(() => {
+    return authFetch(`${API_BASE_URL}/admin/categories`)
+      .then((res) => res.json())
+      .then((data) => {
+        setCategories(data);
+      })
+      .catch((error) => {
+        logger.error('AdminCampaignForm', 'Error loading categories:', error);
+      });
+  }, []);
+
+  const loadCampaign = useCallback(() => {
+    return authFetch(`${API_BASE_URL}/admin/campaigns/${id}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          showToast('Failed to load campaign', 'error');
+          navigate('/admin/campaigns');
+          return;
+        }
+        const data = await res.json();
+
+        // Validate required fields
+        if (!data || !data.title) {
+          showToast('Invalid campaign data received', 'error');
+          navigate('/admin/campaigns');
+          return;
+        }
+
+        setFormData({
+          title: data.title || '',
+          shortDescription: data.shortDescription || '',
+          fullDescription: data.fullDescription || '',
+          categoryId: data.categoryId || '',
+          targetAmount: formatAmountForInput(data.targetAmount || 0),
+          currency: data.currency || 'INR',
+          imageUrl: data.imageUrl || '',
+          imageFilename: extractFilename(data.imageUrl || ''),
+          location: data.location || '',
+          beneficiariesCount: data.beneficiariesCount ? String(data.beneficiariesCount) : '',
+          featured: data.featured ?? false,
+          urgent: data.urgent ?? false,
+          active: data.active ?? true
+        });
+      })
+      .catch((error) => {
+        logger.error('AdminCampaignForm', 'Error loading campaign:', error);
+        showToast('Failed to load campaign. Please try again.', 'error');
+        navigate('/admin/campaigns');
+      });
+  }, [id, navigate, showToast]);
+
   useEffect(() => {
     // Auth is enforced server-side via JWT httpOnly cookie.
     // The adminUser localStorage key is not a reliable auth indicator —
@@ -64,63 +124,7 @@ export default function AdminCampaignForm() {
     if (isEdit) {
       loadCampaign();
     }
-  }, [id, navigate]);
-
-  const loadCategories = async () => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/admin/categories`);
-      const data = await res.json();
-      setCategories(data);
-    } catch (error) {
-      logger.error('AdminCampaignForm', 'Error loading categories:', error);
-    }
-  };
-
-  const extractFilename = (url: string): string => {
-    if (!url) return '';
-    const parts = url.split('/');
-    const name = parts[parts.length - 1];
-    return name?.includes('.') ? name : '';
-  };
-
-  const loadCampaign = async () => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/admin/campaigns/${id}`);
-      if (!res.ok) {
-        showToast('Failed to load campaign', 'error');
-        navigate('/admin/campaigns');
-        return;
-      }
-      const data = await res.json();
-      
-      // Validate required fields
-      if (!data || !data.title) {
-        showToast('Invalid campaign data received', 'error');
-        navigate('/admin/campaigns');
-        return;
-      }
-      
-      setFormData({
-        title: data.title || '',
-        shortDescription: data.shortDescription || '',
-        fullDescription: data.fullDescription || '',
-        categoryId: data.categoryId || '',
-        targetAmount: formatAmountForInput(data.targetAmount || 0),
-        currency: data.currency || 'INR',
-        imageUrl: data.imageUrl || '',
-        imageFilename: extractFilename(data.imageUrl || ''),
-        location: data.location || '',
-        beneficiariesCount: data.beneficiariesCount ? String(data.beneficiariesCount) : '',
-        featured: data.featured ?? false,
-        urgent: data.urgent ?? false,
-        active: data.active ?? true
-      });
-    } catch (error) {
-      logger.error('AdminCampaignForm', 'Error loading campaign:', error);
-      showToast('Failed to load campaign. Please try again.', 'error');
-      navigate('/admin/campaigns');
-    }
-  };
+  }, [isEdit, loadCategories, loadCampaign]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -188,7 +192,7 @@ export default function AdminCampaignForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const { imageFilename, ...cleanForm } = formData;
+    const { imageFilename: _imageFilename, ...cleanForm } = formData;
 
     // Validate required fields
     if (!cleanForm.title?.trim()) {

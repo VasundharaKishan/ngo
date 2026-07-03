@@ -29,19 +29,25 @@ test.describe('Payment Cancel & Failure flows', () => {
     expect(href).not.toMatch(/^https?:\/\//);
   });
 
-  test('success page renders thank-you content after valid session ID', async ({ page }) => {
-    // Mock the donation-details API to avoid requiring a real DB record
-    await page.route('**/api/donations/**', async (route) => {
+  const successfulDonation = {
+    id: 'don-test-001',
+    donorName: 'Test Donor',
+    amount: 10000,
+    currency: 'inr',
+    status: 'SUCCESS',
+    campaignTitle: 'Test Campaign',
+    receiptToken: 'receipt-token-123',
+  };
+
+  test('success page verifies a stripe session and offers the receipt', async ({ page }) => {
+    // Success page calls GET /api/donations/checkout/verify?provider=stripe&reference=<session_id>
+    let verifyUrl = '';
+    await page.route('**/api/donations/checkout/verify**', async (route) => {
+      verifyUrl = route.request().url();
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'don-test-001',
-          amount: 100,
-          donorName: 'Test Donor',
-          campaignName: 'Test Campaign',
-          status: 'COMPLETED',
-        }),
+        body: JSON.stringify(successfulDonation),
       });
     });
 
@@ -49,6 +55,56 @@ test.describe('Payment Cancel & Failure flows', () => {
 
     await expect(page).toHaveTitle(/thank you/i);
     await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+    // Receipt button only when status===SUCCESS and receiptToken present
+    await expect(page.getByTestId('download-receipt-btn')).toBeVisible();
+
+    expect(verifyUrl).toContain('provider=stripe');
+    expect(verifyUrl).toContain('reference=cs_test_abc123');
+  });
+
+  test('success page verifies a cashfree order via order_id + provider params', async ({ page }) => {
+    let verifyUrl = '';
+    await page.route('**/api/donations/checkout/verify**', async (route) => {
+      verifyUrl = route.request().url();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(successfulDonation),
+      });
+    });
+
+    await page.goto('/donate/success?order_id=order_test_777&provider=cashfree');
+
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+    expect(verifyUrl).toContain('provider=cashfree');
+    expect(verifyUrl).toContain('reference=order_test_777');
+  });
+
+  test('success page does not claim success when verification fails', async ({ page }) => {
+    await page.route('**/api/donations/checkout/verify**', route =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+    );
+
+    await page.goto('/donate/success?session_id=cs_test_broken');
+
+    await expect(page.getByRole('heading', { name: /payment pending/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toHaveCount(0);
+    await expect(page.getByTestId('download-receipt-btn')).toHaveCount(0);
+  });
+
+  test('success page hides the receipt button while payment is pending', async ({ page }) => {
+    await page.route('**/api/donations/checkout/verify**', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...successfulDonation, status: 'PENDING', receiptToken: undefined }),
+      }),
+    );
+
+    await page.goto('/donate/success?session_id=cs_test_pending');
+
+    await expect(page.getByRole('heading', { name: /payment pending/i })).toBeVisible();
+    await expect(page.getByTestId('download-receipt-btn')).toHaveCount(0);
   });
 
   test('success page has noindex meta tag', async ({ page }) => {

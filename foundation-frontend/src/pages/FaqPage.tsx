@@ -15,7 +15,7 @@
 import { useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
-import { useSiteName, useSiteLogo } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo } from '../contexts/useConfig';
 import { useFaqs, type PublicFaq } from '../hooks/useFaqs';
 import './FaqPage.css';
 

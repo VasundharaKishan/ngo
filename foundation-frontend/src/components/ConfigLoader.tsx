@@ -1,4 +1,4 @@
-import { useConfig } from '../contexts/ConfigContext';
+import { useConfig } from '../contexts/useConfig';
 import logger from '../utils/logger';
 import './ConfigLoader.css';
 

@@ -5,8 +5,8 @@ import { API_BASE_URL } from '../api';
 import { Link } from 'react-router-dom';
 import { authFetch } from '../utils/auth';
 import { formatCurrency, calculateProgress } from '../utils/currency';
-import { useSiteName } from '../contexts/ConfigContext';
-import { useToast } from '../components/ToastProvider';
+import { useSiteName } from '../contexts/useConfig';
+import { useToast } from '../components/useToast';
 import ConfirmDialog from '../components/ConfirmDialog';
 import logger from '../utils/logger';
 

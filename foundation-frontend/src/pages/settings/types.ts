@@ -1,4 +1,4 @@
-export type TabType = 'general' | 'contact' | 'footer' | 'banner' | 'legal';
+export type TabType = 'general' | 'contact' | 'footer' | 'legal';
 
 export interface TabRef {
   save: () => Promise<void>;
@@ -18,15 +18,20 @@ export interface RegistrationInfo {
   appliedDate: string | null;   // ISO date (yyyy-MM-dd)
   approvedDate: string | null;
   disclosureOverride: string | null;
+  /** True (default): non-INR donations require FCRA. False: entity not subject to the gate (e.g. Irish charity). */
+  foreignDonationsGated: boolean;
+  /** Admin-authored donation-form tax note; null falls back to the built-in 80G wording. */
+  taxNoteOverride: string | null;
   eightyGActive: boolean;
   fcraActive: boolean;
+  foreignCurrencyEnabled: boolean;
   updatedAt: string | null;
   updatedBy: string | null;
 }
 
 export type RegistrationInfoUpdate = Omit<
   RegistrationInfo,
-  'eightyGActive' | 'fcraActive' | 'updatedAt' | 'updatedBy'
+  'eightyGActive' | 'fcraActive' | 'foreignCurrencyEnabled' | 'updatedAt' | 'updatedBy'
 >;
 
 export interface SiteSetting {
@@ -69,11 +74,6 @@ export interface FooterConfig {
   showGetInvolved: boolean;
   copyrightText: string;
   disclaimerText: string;
-}
-
-export interface BannerSettings {
-  enabled: boolean;
-  message: string;
 }
 
 export interface SettingField {

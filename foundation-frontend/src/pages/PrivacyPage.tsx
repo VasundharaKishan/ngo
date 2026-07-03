@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { sanitizeHtml } from '../utils/sanitize';
 import { Helmet } from 'react-helmet-async';
 import { useCMSContent } from '../hooks/useCMSContent';
-import { useSiteName, useSiteLogo, useConfig } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo, useConfig } from '../contexts/useConfig';
 import { API_BASE_URL } from '../api';
 import './LegalPage.css';
 

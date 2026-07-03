@@ -9,7 +9,7 @@
  * `updatedAt`. When the admin edits the bar, `updatedAt` changes and the dismissal resets
  * automatically — visitors see the new message once, can dismiss again, and so on.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useAnnouncementBar, type AnnouncementStyle } from '../hooks/useAnnouncementBar';
 import logger from '../utils/logger';
 import './AnnouncementBar.css';
@@ -43,27 +43,19 @@ function writeDismissedKey(key: string): void {
 
 export default function AnnouncementBar() {
   const { loading, bar } = useAnnouncementBar();
-  const [dismissed, setDismissed] = useState(false);
+  // Dismissal is derived from the stored key: it matches only while the bar's
+  // updatedAt is unchanged, so a fresh admin edit reappears automatically.
+  const [dismissedKey, setDismissedKey] = useState<string | null>(readDismissedKey);
+  const dismissed = bar !== null && dismissedKey === bar.updatedAt;
 
-  // Re-evaluate dismissal whenever the bar's updatedAt changes so a fresh edit reappears
-  // for users who dismissed an older version.
-  useEffect(() => {
-    if (!bar) return;
-    const stored = readDismissedKey();
-    setDismissed(stored === bar.updatedAt);
-  }, [bar?.updatedAt]);
-
-  const isExternalLink = useMemo(() => {
-    if (!bar?.linkUrl) return false;
-    return /^https?:\/\//i.test(bar.linkUrl);
-  }, [bar?.linkUrl]);
+  const isExternalLink = bar?.linkUrl ? /^https?:\/\//i.test(bar.linkUrl) : false;
 
   if (loading || !bar) return null;
   if (bar.dismissible && dismissed) return null;
 
   const handleDismiss = () => {
     writeDismissedKey(bar.updatedAt);
-    setDismissed(true);
+    setDismissedKey(bar.updatedAt);
   };
 
   const showLink = bar.linkUrl && bar.linkLabel;

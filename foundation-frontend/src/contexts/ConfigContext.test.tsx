@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
-import { ConfigProvider, useConfig, useSiteName, useSiteTagline, useSiteLogo, useFeaturedCampaignsCount, useCampaignsPerPage } from './ConfigContext';
+import { ConfigProvider } from './ConfigContext';
+import { useConfig, useSiteName, useSiteTagline, useSiteLogo, useFeaturedCampaignsCount, useCampaignsPerPage } from './useConfig';
 
 const mockConfig = {
   'site.name': 'Test Foundation',

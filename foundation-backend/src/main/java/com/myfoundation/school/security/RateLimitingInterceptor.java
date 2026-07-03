@@ -75,8 +75,10 @@ public class RateLimitingInterceptor implements HandlerInterceptor {
         Map<String, LimitConfig> m = new HashMap<>();
         m.put("/api/auth/login",               new LimitConfig(authLoginMax,    authLoginWindowSeconds));
         m.put("/api/auth/otp",                 new LimitConfig(authLoginMax,    authLoginWindowSeconds));
-        m.put("/api/donations/stripe/create",  new LimitConfig(donationCreateMax, windowSeconds));
-        m.put("/api/donations/stripe/webhook", new LimitConfig(webhookMax,      windowSeconds));
+        m.put("/api/donations/stripe/create",    new LimitConfig(donationCreateMax, windowSeconds));
+        m.put("/api/donations/stripe/webhook",   new LimitConfig(webhookMax,      windowSeconds));
+        m.put("/api/donations/checkout",         new LimitConfig(donationCreateMax, windowSeconds));
+        m.put("/api/donations/cashfree/webhook", new LimitConfig(webhookMax,      windowSeconds));
         m.put("/api/campaigns",                new LimitConfig(campaignsMax,    windowSeconds));
         m.put("/api/categories",               new LimitConfig(categoriesMax,   windowSeconds));
         m.put("/api/cms",                      new LimitConfig(cmsMax,          windowSeconds));

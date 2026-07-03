@@ -12,18 +12,18 @@ import java.util.List;
 
 /**
  * Admin controller for managing CMS content
- * Provides CRUD operations for testimonials, stats, social media links, and carousel images
+ * Provides CRUD operations for testimonials, stats, and generic page content.
+ * (Social-media and carousel-image management was removed 2026-07 — the footer's
+ * social links live in footer settings, and nothing rendered carousel images.)
  */
 @RestController
 @RequestMapping("/api/admin/cms")
 @RequiredArgsConstructor
 @Slf4j
 public class AdminCMSController {
-    
+
     private final TestimonialRepository testimonialRepository;
     private final HomepageStatRepository homepageStatRepository;
-    private final SocialMediaRepository socialMediaRepository;
-    private final CarouselImageRepository carouselImageRepository;
     private final CMSContentRepository cmsContentRepository;
     
     // ===== Testimonials Management =====
@@ -162,140 +162,6 @@ public class AdminCMSController {
         return ResponseEntity.noContent().build();
     }
     
-    // ===== Social Media Management =====
-    
-    @GetMapping("/social-media")
-    public ResponseEntity<List<SocialMedia>> getAllSocialMedia() {
-        log.info("GET /api/admin/cms/social-media - Fetching all social media links");
-        List<SocialMedia> socialMedia = socialMediaRepository.findAll();
-        return ResponseEntity.ok(socialMedia);
-    }
-    
-    @GetMapping("/social-media/{id}")
-    public ResponseEntity<SocialMedia> getSocialMedia(@PathVariable String id) {
-        log.info("GET /api/admin/cms/social-media/{} - Fetching social media", id);
-        return socialMediaRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-    
-    @PostMapping("/social-media")
-    public ResponseEntity<SocialMedia> createSocialMedia(@Valid @RequestBody SocialMediaRequest request) {
-        log.info("POST /api/admin/cms/social-media - Creating social media link for {}", request.platform());
-        
-        SocialMedia socialMedia = SocialMedia.builder()
-                .platform(XssSanitizer.sanitize(request.platform()))
-                .url(XssSanitizer.sanitize(request.url()))
-                .icon(request.icon())
-                .displayOrder(request.displayOrder() != null ? request.displayOrder() : 0)
-                .active(request.active() != null ? request.active() : true)
-                .build();
-        
-        SocialMedia saved = socialMediaRepository.save(socialMedia);
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
-    }
-    
-    @PutMapping("/social-media/{id}")
-    public ResponseEntity<SocialMedia> updateSocialMedia(
-            @PathVariable String id,
-            @Valid @RequestBody SocialMediaRequest request) {
-        log.info("PUT /api/admin/cms/social-media/{} - Updating social media", id);
-        
-        return socialMediaRepository.findById(id)
-                .map(socialMedia -> {
-                    socialMedia.setPlatform(request.platform());
-                    socialMedia.setUrl(request.url());
-                    socialMedia.setIcon(request.icon());
-                    if (request.displayOrder() != null) {
-                        socialMedia.setDisplayOrder(request.displayOrder());
-                    }
-                    if (request.active() != null) {
-                        socialMedia.setActive(request.active());
-                    }
-                    SocialMedia updated = socialMediaRepository.save(socialMedia);
-                    return ResponseEntity.ok(updated);
-                })
-                .orElse(ResponseEntity.notFound().build());
-    }
-    
-    @DeleteMapping("/social-media/{id}")
-    public ResponseEntity<Void> deleteSocialMedia(@PathVariable String id) {
-        log.info("DELETE /api/admin/cms/social-media/{} - Deleting social media", id);
-        
-        if (!socialMediaRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        
-        socialMediaRepository.deleteById(id);
-        return ResponseEntity.noContent().build();
-    }
-    
-    // ===== Carousel Images Management =====
-    
-    @GetMapping("/carousel")
-    public ResponseEntity<List<CarouselImage>> getAllCarouselImages() {
-        log.info("GET /api/admin/cms/carousel - Fetching all carousel images");
-        List<CarouselImage> images = carouselImageRepository.findAll();
-        return ResponseEntity.ok(images);
-    }
-    
-    @GetMapping("/carousel/{id}")
-    public ResponseEntity<CarouselImage> getCarouselImage(@PathVariable String id) {
-        log.info("GET /api/admin/cms/carousel/{} - Fetching carousel image", id);
-        return carouselImageRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-    
-    @PostMapping("/carousel")
-    public ResponseEntity<CarouselImage> createCarouselImage(@Valid @RequestBody CarouselImageRequest request) {
-        log.info("POST /api/admin/cms/carousel - Creating carousel image");
-        
-        CarouselImage image = CarouselImage.builder()
-                .imageUrl(request.imageUrl())
-                .altText(request.altText())
-                .displayOrder(request.displayOrder() != null ? request.displayOrder() : 0)
-                .active(request.active() != null ? request.active() : true)
-                .build();
-        
-        CarouselImage saved = carouselImageRepository.save(image);
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
-    }
-    
-    @PutMapping("/carousel/{id}")
-    public ResponseEntity<CarouselImage> updateCarouselImage(
-            @PathVariable String id,
-            @Valid @RequestBody CarouselImageRequest request) {
-        log.info("PUT /api/admin/cms/carousel/{} - Updating carousel image", id);
-        
-        return carouselImageRepository.findById(id)
-                .map(image -> {
-                    image.setImageUrl(request.imageUrl());
-                    image.setAltText(request.altText());
-                    if (request.displayOrder() != null) {
-                        image.setDisplayOrder(request.displayOrder());
-                    }
-                    if (request.active() != null) {
-                        image.setActive(request.active());
-                    }
-                    CarouselImage updated = carouselImageRepository.save(image);
-                    return ResponseEntity.ok(updated);
-                })
-                .orElse(ResponseEntity.notFound().build());
-    }
-    
-    @DeleteMapping("/carousel/{id}")
-    public ResponseEntity<Void> deleteCarouselImage(@PathVariable String id) {
-        log.info("DELETE /api/admin/cms/carousel/{} - Deleting carousel image", id);
-        
-        if (!carouselImageRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        
-        carouselImageRepository.deleteById(id);
-        return ResponseEntity.noContent().build();
-    }
-    
     // ===== CMS Content Management =====
     
     @GetMapping("/content")
@@ -397,21 +263,6 @@ record HomepageStatRequest(
     String statLabel,
     String statValue,
     String icon,
-    Integer displayOrder,
-    Boolean active
-) {}
-
-record SocialMediaRequest(
-    String platform,
-    String url,
-    String icon,
-    Integer displayOrder,
-    Boolean active
-) {}
-
-record CarouselImageRequest(
-    String imageUrl,
-    String altText,
     Integer displayOrder,
     Boolean active
 ) {}

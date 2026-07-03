@@ -50,8 +50,8 @@ export default function FeaturedCampaignsSection({ config }: FeaturedCampaignsSe
   const { t } = useTranslation();
   const {
     limit = 3,
-    title = 'Pick a cause, see the outcome.',
-    eyebrow = 'Live campaigns',
+    title = t('sections.featuredTitle'),
+    eyebrow = t('sections.featuredEyebrow'),
   } = config;
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);

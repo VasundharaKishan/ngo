@@ -5,18 +5,16 @@ import com.myfoundation.school.audit.AuditLogService;
 import com.myfoundation.school.auth.EmailService;
 import com.myfoundation.school.campaign.Campaign;
 import com.myfoundation.school.campaign.CampaignRepository;
-import com.myfoundation.school.config.StripeConfig;
+import com.myfoundation.school.donation.payment.PaymentProvider;
+import com.myfoundation.school.donation.payment.PaymentProviderException;
+import com.myfoundation.school.donation.payment.PaymentProviderResolver;
+import com.myfoundation.school.donation.payment.PaymentProviderType;
 import com.myfoundation.school.dto.CheckoutSessionResponse;
 import com.myfoundation.school.dto.DonationRequest;
 import com.myfoundation.school.dto.DonationResponse;
 import com.myfoundation.school.dto.DonationPageResponse;
 import com.myfoundation.school.exception.BusinessException;
 import com.myfoundation.school.exception.ResourceNotFoundException;
-import com.stripe.exception.StripeException;
-import com.stripe.model.Refund;
-import com.stripe.model.checkout.Session;
-import com.stripe.param.RefundCreateParams;
-import com.stripe.param.checkout.SessionCreateParams;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -70,9 +68,15 @@ public class DonationService {
     
     private final DonationRepository donationRepository;
     private final CampaignRepository campaignRepository;
-    private final StripeConfig stripeConfig;
+    private final PaymentProviderResolver paymentProviderResolver;
     private final EmailService emailService;
     private final AuditLogService auditLogService;
+    private final com.myfoundation.school.registration.RegistrationInfoService registrationInfoService;
+    private final ReceiptTokenService receiptTokenService;
+
+    /** Public origin used to build absolute links in donor emails. */
+    @org.springframework.beans.factory.annotation.Value("${app.frontend.url:http://localhost:5173}")
+    private String publicBaseUrl;
     
     /**
      * Minimum donation amounts by currency (aligned with Stripe minimums)
@@ -116,112 +120,120 @@ public class DonationService {
      * @throws RuntimeException if campaign not found or inactive
      * @throws RuntimeException if Stripe API call fails
      */
+    /**
+     * Create a checkout session, routing to the appropriate gateway based on the
+     * donation currency and the runtime provider configuration.
+     *
+     * @see PaymentProviderResolver
+     */
+    @Transactional
+    public CheckoutSessionResponse createCheckout(DonationRequest request) {
+        PaymentProvider provider = paymentProviderResolver.resolve(request.getCurrency());
+        log.info("Routing donation (currency={}) to provider {}", request.getCurrency(), provider.type());
+        return createWithProvider(request, provider);
+    }
+
+    /**
+     * Create a checkout session explicitly via Stripe, regardless of routing config.
+     * Retained for backward compatibility with the {@code /api/donations/stripe/create} endpoint.
+     */
     @Transactional
     public CheckoutSessionResponse createStripeCheckoutSession(DonationRequest request) {
-        log.info("Creating Stripe checkout session for campaign: {}, amount: {}", 
-                request.getCampaignId(), request.getAmount());
-        
-        // Validate campaign exists and is active
+        return createWithProvider(request, paymentProviderResolver.byType(PaymentProviderType.STRIPE));
+    }
+
+    /**
+     * Shared checkout flow: validate, persist a PENDING donation, then delegate the
+     * gateway-specific session/order creation to the resolved {@link PaymentProvider}.
+     */
+    private CheckoutSessionResponse createWithProvider(DonationRequest request, PaymentProvider provider) {
+        // Validate before any provider interaction so bad requests fail fast and cheaply.
+        Campaign campaign = validateCampaignAndAmount(request);
+
+        log.info("Creating {} checkout for campaign: {}, amount: {}",
+                provider.type(), request.getCampaignId(), request.getAmount());
+
+        Donation donation = Donation.builder()
+                .amount(request.getAmount())
+                .currency(request.getCurrency().toLowerCase())
+                .donorName(request.getDonorName())
+                .donorEmail(request.getDonorEmail())
+                .donorPhone(request.getDonorPhone())
+                .status(DonationStatus.PENDING)
+                .campaign(campaign)
+                .paymentProvider(provider.type())
+                .build();
+
+        donation = donationRepository.save(donation);
+        log.info("Created donation with id: {} (provider={})", donation.getId(), provider.type());
+
+        try {
+            CheckoutSessionResponse response = provider.createCheckout(donation, campaign);
+
+            // The gateway order/session is already live at this point — an external
+            // side-effect that cannot be rolled back. If persisting the provider
+            // references fails (e.g. a transient DB error) we must NOT let the
+            // @Transactional rollback silently discard the donation row while the
+            // gateway order persists. We log a CRITICAL alert for manual
+            // reconciliation and still return the checkout details so the donor can
+            // complete payment; the webhook will associate it on success.
+            try {
+                donationRepository.save(donation);
+            } catch (Exception dbEx) {
+                log.error("CRITICAL: Failed to persist provider references (order '{}') for donation '{}'. " +
+                          "Manual DB reconciliation required. The {} order is live and the donor may complete payment.",
+                          donation.getProviderOrderId(), donation.getId(), provider.type(), dbEx);
+            }
+
+            return response;
+
+        } catch (PaymentProviderException e) {
+            log.error("Failed to create {} checkout for donation {}: {}",
+                    provider.type(), donation.getId(), e.getMessage(), e);
+            throw new BusinessException("Failed to create checkout session. Please try again.", e);
+        }
+    }
+
+    /** Validate that the campaign exists, is active, and the amount meets the per-currency minimum. */
+    private Campaign validateCampaignAndAmount(DonationRequest request) {
         Campaign campaign = campaignRepository.findById(request.getCampaignId())
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign", request.getCampaignId()));
 
         if (!campaign.getActive()) {
             throw new BusinessException("This campaign is not accepting donations at this time. Please choose another campaign.");
         }
-        
-        // Validate minimum donation amount
+
         String currencyLower = request.getCurrency().toLowerCase();
+
+        // Foreign-currency gate: an India-registered trust may not accept foreign-currency
+        // donations without FCRA registration; entities in other jurisdictions can disable
+        // the gate in admin (registration_info.foreign_donations_gated). Enforced
+        // server-side because the API is public — hiding currencies in the UI alone is
+        // not a defence.
+        if (!"inr".equals(currencyLower) && !registrationInfoService.getCurrent().isForeignCurrencyEnabled()) {
+            throw new BusinessException(
+                "We can currently accept donations in INR only. " +
+                "International donations will open once our FCRA registration is complete.");
+        }
         Long minimumAmount = MINIMUM_AMOUNTS.getOrDefault(currencyLower, 100L); // Default $1.00
-        long amountInCents = request.getAmount();
-        
-        if (amountInCents < minimumAmount) {
+
+        if (request.getAmount() < minimumAmount) {
             String formattedMin = String.format("%.2f", minimumAmount / 100.0);
             throw new BusinessException(
                 String.format("Minimum donation amount is %s %s", formattedMin, request.getCurrency().toUpperCase())
             );
         }
-        
-        // Create donation entity with PENDING status
-        Donation donation = Donation.builder()
-                .amount(request.getAmount())
-                .currency(request.getCurrency().toLowerCase())
-                .donorName(request.getDonorName())
-                .donorEmail(request.getDonorEmail())
-                .status(DonationStatus.PENDING)
-                .campaign(campaign)
-                .build();
-        
-        donation = donationRepository.save(donation);
-        log.info("Created donation with id: {}", donation.getId());
-        
-        try {
-            // Create Stripe Checkout Session
-            SessionCreateParams params = SessionCreateParams.builder()
-                    .setMode(SessionCreateParams.Mode.PAYMENT)
-                    .setSuccessUrl(stripeConfig.getSuccessUrl())
-                    .setCancelUrl(stripeConfig.getCancelUrl())
-                    .addLineItem(
-                            SessionCreateParams.LineItem.builder()
-                                    .setPriceData(
-                                            SessionCreateParams.LineItem.PriceData.builder()
-                                                    .setCurrency(request.getCurrency().toLowerCase())
-                                                    .setUnitAmount(request.getAmount())
-                                                    .setProductData(
-                                                            SessionCreateParams.LineItem.PriceData.ProductData.builder()
-                                                                    .setName("Donation for " + campaign.getTitle())
-                                                                    .setDescription(campaign.getShortDescription())
-                                                                    .build()
-                                                    )
-                                                    .build()
-                                    )
-                                    .setQuantity(1L)
-                                    .build()
-                    )
-                    .putMetadata("donationId", donation.getId())
-                    .putMetadata("campaignId", campaign.getId())
-                    .build();
-            
-            Session session = Session.create(params);
 
-            // Update donation with Stripe session ID.
-            //
-            // IMPORTANT: the Stripe session is already live at this point — it is an
-            // external side-effect that cannot be rolled back.  If the save below fails
-            // (e.g. a transient DB error) we must NOT let the @Transactional rollback
-            // silently discard the donation row while the Stripe session persists.
-            // Instead we catch the exception, emit a CRITICAL alert with enough context
-            // for manual reconciliation, and still return the session URL so the donor
-            // can complete their payment.  The webhook handler will re-attempt to
-            // associate the payment with the correct donation on success.
-            try {
-                donation.setStripeSessionId(session.getId());
-                donationRepository.save(donation);
-            } catch (Exception dbEx) {
-                log.error("CRITICAL: Failed to persist Stripe sessionId '{}' for donation '{}'. " +
-                          "Manual DB reconciliation required. Stripe session is live and donor may complete payment.",
-                          session.getId(), donation.getId(), dbEx);
-                // Do not re-throw — the Stripe session is valid and the donor should be
-                // redirected to complete payment.  The webhook will handle status updates.
-            }
-
-            log.info("Stripe checkout session created: {}", session.getId());
-
-            return CheckoutSessionResponse.builder()
-                    .sessionId(session.getId())
-                    .url(session.getUrl())
-                    .build();
-
-        } catch (StripeException e) {
-            log.error("Failed to create Stripe checkout session: {} (code: {})", e.getMessage(), e.getCode(), e);
-            throw new BusinessException("Failed to create checkout session. Please try again.", e);
-        }
+        return campaign;
     }
     
     @Transactional
     public void markDonationSuccessFromStripe(String donationId, String paymentIntentId) {
         log.info("[Webhook] Attempting to mark donation {} as SUCCESS with paymentIntent: {}", donationId, paymentIntentId);
-        
-        Donation donation = donationRepository.findById(donationId)
+
+        // Row lock: serialise concurrent webhook deliveries for the same donation
+        // so the idempotency check below can't race (double emails / double writes).
+        Donation donation = donationRepository.findByIdForUpdate(donationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Donation", donationId));
 
         // Idempotency check: if already SUCCESS, skip update (duplicate webhook)
@@ -230,22 +242,62 @@ public class DonationService {
             return;
         }
         
-        log.info("[Webhook] Updating donation {} from {} to SUCCESS", donationId, donation.getStatus());
-        donation.setStatus(DonationStatus.SUCCESS);
         donation.setStripePaymentIntentId(paymentIntentId);
+        applySuccess(donation, paymentIntentId);
+    }
+
+    /**
+     * Mark a donation as SUCCESS from any provider's webhook (provider-agnostic).
+     * Used by Cashfree; the order id equals the donation id.
+     */
+    @Transactional
+    public void markDonationSuccess(String donationId, String providerPaymentId) {
+        log.info("[Webhook] Attempting to mark donation {} as SUCCESS with providerPaymentId: {}", donationId, providerPaymentId);
+
+        Donation donation = donationRepository.findByIdForUpdate(donationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Donation", donationId));
+
+        if (donation.getStatus() == DonationStatus.SUCCESS) {
+            // The verify-endpoint path can confirm success before the webhook
+            // arrives, without a payment reference. Backfill it from the webhook
+            // so the record stays reconcilable, but skip everything else.
+            if (donation.getProviderPaymentId() == null && providerPaymentId != null) {
+                donation.setProviderPaymentId(providerPaymentId);
+                donationRepository.save(donation);
+                log.info("[Webhook] Donation {} already SUCCESS - backfilled providerPaymentId", donationId);
+            } else {
+                log.info("[Webhook] Donation {} already marked as SUCCESS - idempotent webhook, skipping", donationId);
+            }
+            return;
+        }
+
+        applySuccess(donation, providerPaymentId);
+    }
+
+    /** Shared success transition: set status + payment reference, persist, then send emails. */
+    private void applySuccess(Donation donation, String providerPaymentId) {
+        log.info("[Webhook] Updating donation {} from {} to SUCCESS", donation.getId(), donation.getStatus());
+        donation.setStatus(DonationStatus.SUCCESS);
+        if (providerPaymentId != null) {
+            donation.setProviderPaymentId(providerPaymentId);
+        }
         donationRepository.save(donation);
-        
-        log.info("[Webhook] Donation {} successfully marked as SUCCESS. Campaign totals will be derived from this donation.", donationId);
-        
-        // Send donation acknowledgement emails (only if donor email was provided)
+
+        log.info("[Webhook] Donation {} successfully marked as SUCCESS. Campaign totals will be derived from this donation.", donation.getId());
+
+        sendDonationSuccessEmails(donation);
+    }
+
+    /** Send donor acknowledgement + admin notification emails (best-effort; failures never affect status). */
+    private void sendDonationSuccessEmails(Donation donation) {
+        String donationId = donation.getId();
         if (donation.getDonorEmail() != null && !donation.getDonorEmail().trim().isEmpty()) {
             try {
                 String campaignTitle = donation.getCampaign() != null ? donation.getCampaign().getTitle() : "General Donation";
                 String donationDate = donation.getCreatedAt()
                     .atZone(java.time.ZoneId.of("UTC"))
                     .format(DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a z"));
-                
-                // Send thank you email to donor
+
                 log.debug("[Webhook] Sending donation acknowledgement email for donation: {}", donationId);
                 emailService.sendDonationAcknowledgement(
                     donation.getDonorEmail(),
@@ -254,10 +306,10 @@ public class DonationService {
                     donation.getCurrency(),
                     campaignTitle,
                     donation.getId(),
-                    donationDate
+                    donationDate,
+                    buildReceiptUrl(donation.getId())
                 );
-                
-                // Send notification email to admin
+
                 log.info("[Webhook] Sending donation notification to admin");
                 emailService.sendDonationNotificationToAdmin(
                     donation.getDonorName() != null ? donation.getDonorName() : "Anonymous Donor",
@@ -268,7 +320,7 @@ public class DonationService {
                     donation.getId(),
                     donationDate
                 );
-                
+
                 log.info("[Webhook] Donation emails sent successfully for donation {}", donationId);
             } catch (Exception e) {
                 log.error("[Webhook] Failed to send donation emails for donation {}, but donation was still successful", donationId, e);
@@ -278,12 +330,30 @@ public class DonationService {
             log.info("[Webhook] Donor email not provided for donation {} - skipping email notifications", donationId);
         }
     }
-    
+
+    /**
+     * Absolute, tokenized receipt-download link for donor emails.
+     * Best-effort: a failure here must never block the acknowledgement email.
+     */
+    private String buildReceiptUrl(String donationId) {
+        try {
+            String token = receiptTokenService.generateToken(donationId);
+            String base = publicBaseUrl != null && publicBaseUrl.endsWith("/")
+                    ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1)
+                    : publicBaseUrl;
+            return base + "/api/donations/" + donationId + "/receipt?token="
+                    + java.net.URLEncoder.encode(token, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            log.warn("Could not build receipt URL for donation {}: {}", donationId, e.getMessage());
+            return null;
+        }
+    }
+
     @Transactional
     public void markDonationFailed(String donationId) {
         log.info("[Webhook] Attempting to mark donation {} as FAILED", donationId);
-        
-        Donation donation = donationRepository.findById(donationId)
+
+        Donation donation = donationRepository.findByIdForUpdate(donationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Donation", donationId));
 
         // Idempotency check: if already SUCCESS, don't change it (payment succeeded)
@@ -338,32 +408,67 @@ public class DonationService {
     }
     
     /**
-     * Verify a donation by Stripe session ID.
-     * Used by the success page to confirm a donation was processed and show details.
+     * Verify a donation by its provider order reference.
      *
-     * @param sessionId Stripe checkout session ID
-     * @return DonationResponse with donation details
-     * @throws ResourceNotFoundException if no donation found for session ID
+     * <p>For Stripe this is the checkout session id; for Cashfree the order id
+     * (which equals the donation id). If the donation is still PENDING, the
+     * provider is queried for the authoritative status so the success page is
+     * accurate even before the webhook arrives.</p>
      */
-    @Transactional(readOnly = true)
-    public DonationResponse verifyDonationBySessionId(String sessionId) {
-        log.info("Verifying donation for Stripe session: {}", sessionId);
+    @Transactional
+    public DonationResponse verifyDonation(PaymentProviderType providerType, String reference) {
+        log.info("Verifying {} donation for reference: {}", providerType, reference);
 
-        Donation donation = donationRepository.findByStripeSessionId(sessionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Donation", "sessionId:" + sessionId));
+        Donation donation = (providerType == PaymentProviderType.STRIPE
+                ? donationRepository.findByStripeSessionId(reference)
+                : donationRepository.findById(reference))
+                .orElseThrow(() -> new ResourceNotFoundException("Donation", "reference:" + reference));
 
-        return toDonationResponse(donation);
+        // If still pending, ask the gateway directly rather than waiting on the webhook.
+        if (donation.getStatus() == DonationStatus.PENDING) {
+            final Donation pending = donation;
+            try {
+                paymentProviderResolver.byType(pending.getPaymentProvider())
+                        .fetchRemoteStatus(pending)
+                        .ifPresent(remote -> {
+                            if (remote == DonationStatus.SUCCESS) {
+                                markDonationSuccess(pending.getId(), pending.getProviderPaymentId());
+                            } else if (remote == DonationStatus.FAILED) {
+                                markDonationFailed(pending.getId());
+                            }
+                        });
+            } catch (Exception e) {
+                log.warn("Could not refresh remote status for donation {}: {}", pending.getId(), e.getMessage());
+            }
+            // Reload to reflect any status change applied above.
+            donation = donationRepository.findById(pending.getId()).orElse(pending);
+        }
+
+        // Public endpoint: the order reference is the only credential presented,
+        // so never echo donor contact details back (IDOR — a leaked/guessed
+        // reference must not disclose the donor's email).
+        DonationResponse response = toDonationResponse(donation);
+        response.setDonorEmail(null);
+        return response;
     }
 
     /**
-     * Refund a donation via Stripe and update the donation record.
+     * Verify a donation by Stripe session ID (backward-compatible wrapper).
+     */
+    @Transactional
+    public DonationResponse verifyDonationBySessionId(String sessionId) {
+        return verifyDonation(PaymentProviderType.STRIPE, sessionId);
+    }
+
+    /**
+     * Refund a donation via its original payment provider and update the record.
      *
      * @param donationId    the donation ID to refund
      * @param reason        optional reason for the refund
      * @param adminUsername the admin who initiated the refund
      * @return the updated Donation entity
      * @throws ResourceNotFoundException if donation not found
-     * @throws BusinessException         if donation cannot be refunded or Stripe call fails
+     * @throws BusinessException         if donation cannot be refunded or the gateway call fails
      */
     @Transactional
     public Donation refundDonation(String donationId, String reason, String adminUsername) {
@@ -376,60 +481,108 @@ public class DonationService {
             throw new BusinessException("Only successful donations can be refunded");
         }
 
-        if (donation.getStripePaymentIntentId() == null || donation.getStripePaymentIntentId().isBlank()) {
-            throw new BusinessException("No Stripe payment found for this donation");
-        }
+        PaymentProvider provider = paymentProviderResolver.byType(donation.getPaymentProvider());
 
         try {
-            RefundCreateParams params = RefundCreateParams.builder()
-                    .setPaymentIntent(donation.getStripePaymentIntentId())
-                    .build();
-            Refund refund = Refund.create(params);
+            String refundId = provider.refund(donation, reason);
 
             donation.setStatus(DonationStatus.REFUNDED);
             donation.setRefundedAt(Instant.now());
             donation.setRefundReason(reason);
-            donation.setStripeRefundId(refund.getId());
+            donation.setProviderRefundId(refundId);
+            if (donation.getPaymentProvider() == PaymentProviderType.STRIPE) {
+                donation.setStripeRefundId(refundId);
+            }
             donation = donationRepository.save(donation);
 
-            log.info("Donation {} refunded successfully. Stripe refund ID: {}", donationId, refund.getId());
+            log.info("Donation {} refunded successfully via {}. Refund ID: {}",
+                    donationId, provider.type(), refundId);
 
-            // Send refund notification email to donor
-            if (donation.getDonorEmail() != null && !donation.getDonorEmail().trim().isEmpty()) {
-                try {
-                    String campaignTitle = donation.getCampaign() != null
-                            ? donation.getCampaign().getTitle() : "General Donation";
-                    emailService.sendRefundNotificationEmail(
-                            donation.getDonorEmail(),
-                            donation.getDonorName() != null ? donation.getDonorName() : "Donor",
-                            donation.getAmount(),
-                            donation.getCurrency(),
-                            campaignTitle,
-                            donation.getId()
-                    );
-                } catch (Exception e) {
-                    log.error("Failed to send refund notification email for donation {}, but refund was still processed",
-                            donationId, e);
-                }
-            }
+            sendRefundEmail(donation);
 
-            // Audit log
             auditLogService.log(
                     AuditAction.DONATION_REFUNDED,
                     "Donation",
                     donationId,
                     adminUsername,
                     "Refunded donation of " + donation.getAmount() + " " + donation.getCurrency()
+                            + " via " + provider.type()
                             + (reason != null ? ". Reason: " + reason : "")
             );
 
             return donation;
 
-        } catch (StripeException e) {
-            log.error("Stripe refund failed for donation {}: {} (code: {})",
-                    donationId, e.getMessage(), e.getCode(), e);
-            throw new BusinessException("Failed to process refund via Stripe: " + e.getMessage(), e);
+        } catch (PaymentProviderException e) {
+            log.error("Refund failed for donation {} via {}: {}", donationId, provider.type(), e.getMessage(), e);
+            throw new BusinessException(e.getMessage(), e);
         }
+    }
+
+    /** Send a refund notification email to the donor (best-effort). */
+    private void sendRefundEmail(Donation donation) {
+        if (donation.getDonorEmail() == null || donation.getDonorEmail().trim().isEmpty()) {
+            return;
+        }
+        try {
+            String campaignTitle = donation.getCampaign() != null
+                    ? donation.getCampaign().getTitle() : "General Donation";
+            emailService.sendRefundNotificationEmail(
+                    donation.getDonorEmail(),
+                    donation.getDonorName() != null ? donation.getDonorName() : "Donor",
+                    donation.getAmount(),
+                    donation.getCurrency(),
+                    campaignTitle,
+                    donation.getId()
+            );
+        } catch (Exception e) {
+            log.error("Failed to send refund notification email for donation {}, but refund was still processed",
+                    donation.getId(), e);
+        }
+    }
+
+    /**
+     * Mark a donation as refunded from a Cashfree REFUND_STATUS webhook.
+     * The Cashfree order id equals the donation id.
+     */
+    @Transactional
+    public void markDonationRefundedById(String donationId, String refundId, String source) {
+        log.info("[Webhook] Processing {} refund for donation: {}", source, donationId);
+
+        Optional<Donation> optDonation = donationRepository.findById(donationId);
+        if (optDonation.isEmpty()) {
+            log.warn("[Webhook] No donation found for id: {} - cannot mark as refunded", donationId);
+            return;
+        }
+
+        Donation donation = optDonation.get();
+
+        if (donation.getStatus() == DonationStatus.REFUNDED) {
+            log.info("[Webhook] Donation {} already REFUNDED - idempotent webhook, skipping", donationId);
+            return;
+        }
+        if (donation.getStatus() != DonationStatus.SUCCESS) {
+            log.warn("[Webhook] Donation {} has status {} - expected SUCCESS for refund, skipping",
+                    donationId, donation.getStatus());
+            return;
+        }
+
+        donation.setStatus(DonationStatus.REFUNDED);
+        donation.setRefundedAt(Instant.now());
+        donation.setProviderRefundId(refundId);
+        donation.setRefundReason("Refunded via " + source);
+        donationRepository.save(donation);
+
+        log.info("[Webhook] Donation {} successfully marked as REFUNDED", donationId);
+
+        sendRefundEmail(donation);
+
+        auditLogService.log(
+                AuditAction.DONATION_REFUNDED,
+                "Donation",
+                donationId,
+                "cashfree-webhook",
+                "Refunded via " + source + ". Refund ID: " + refundId
+        );
     }
 
     /**
@@ -462,6 +615,7 @@ public class DonationService {
         donation.setStatus(DonationStatus.REFUNDED);
         donation.setRefundedAt(Instant.now());
         donation.setStripeRefundId(stripeRefundId);
+        donation.setProviderRefundId(stripeRefundId);
         donation.setRefundReason("Refunded via Stripe Dashboard");
         donationRepository.save(donation);
 

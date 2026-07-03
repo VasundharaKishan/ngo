@@ -133,24 +133,6 @@ Modal popup for spotlight campaign on homepage.
 />
 ```
 
-### `HeroCarousel.tsx`
-Auto-advancing image carousel for homepage hero section.
-
-**Features:**
-- Auto-advance every 5 seconds
-- Manual navigation with previous/next buttons
-- Pause on hover
-- Smooth transitions
-- Indicator dots for current slide
-- Responsive images
-
-**Props:**
-- `images`: Array of image objects with `id`, `imageUrl`, `title`, `subtitle`, `ctaText`, `ctaLink`
-
-**Usage:**
-```tsx
-<HeroCarousel images={heroSlides} />
-```
 
 ### `Pagination.tsx`
 Pagination controls for lists.

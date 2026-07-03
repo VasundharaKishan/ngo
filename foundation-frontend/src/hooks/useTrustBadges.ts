@@ -57,10 +57,8 @@ export function useTrustBadges(): TrustBadgesState {
   );
 
   useEffect(() => {
-    if (cached !== undefined) {
-      setState({ loading: false, badges: cached });
-      return;
-    }
+    // fetchBadges() resolves cached values in a microtask, so the module cache
+    // is honoured without a sync setState in the effect body.
     let mounted = true;
     fetchBadges().then((badges) => {
       if (mounted) setState({ loading: false, badges });

@@ -102,10 +102,8 @@ export function useFeaturedCampaign(): FeaturedCampaignState {
   );
 
   useEffect(() => {
-    if (cached !== undefined && !isCacheStale()) {
-      setState({ loading: false, campaign: cached });
-      return;
-    }
+    // fetchFeatured() resolves fresh cached values in a microtask, so the module
+    // cache (and its TTL) is honoured without a sync setState in the effect body.
     let mounted = true;
     fetchFeatured().then((campaign) => {
       if (mounted) setState({ loading: false, campaign });

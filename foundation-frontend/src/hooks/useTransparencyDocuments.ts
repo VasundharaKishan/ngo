@@ -59,10 +59,8 @@ export function useTransparencyDocuments(): DocumentsState {
   );
 
   useEffect(() => {
-    if (cached !== undefined) {
-      setState({ loading: false, documents: cached });
-      return;
-    }
+    // fetchDocuments() resolves cached values in a microtask, so the module cache
+    // is honoured without a sync setState in the effect body.
     let mounted = true;
     fetchDocuments().then((documents) => {
       if (mounted) setState({ loading: false, documents });

@@ -5,7 +5,7 @@ import TermsPage from './TermsPage';
 import PrivacyPage from './PrivacyPage';
 import CookiesPage from './CookiesPage';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: () => 'Test Foundation',
   useSiteLogo: () => '',
   useConfig: () => ({ config: {}, loading: false, refetch: vi.fn() }),

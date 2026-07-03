@@ -11,24 +11,6 @@
 }
 
 /* ── Dev banner ── */
-.dev-banner {
-  background: linear-gradient(135deg, var(--color-saffron-500) 0%, var(--color-saffron-600) 100%);
-  color: var(--color-white);
-  text-align: center;
-  padding: 0.625rem 1rem;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  position: sticky;
-  top: 0;
-  z-index: var(--z-fixed);
-}
-
-.dev-banner span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 /* ── Skip-to-content ── */
 .skip-to-content {
   position: absolute;

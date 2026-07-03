@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
 import { API_BASE_URL } from '../api';
-import { useSiteName, useSiteLogo, useConfig } from '../contexts/ConfigContext';
+import { useSiteName, useSiteLogo, useConfig } from '../contexts/useConfig';
 import HeroPanel from '../components/HeroPanel';
 import DonationPanel from '../components/DonationPanel';
 import CampaignCarousel from '../components/CampaignCarousel';

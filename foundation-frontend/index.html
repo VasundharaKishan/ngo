@@ -10,16 +10,32 @@
     <meta property="og:title" content="Yugal Savitri Seva Foundation" />
     <meta property="og:description" content="Make a difference — support campaigns for education, healthcare, and community development." />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.yugalsavitriseva.org/" />
     <meta property="og:image" content="https://www.yugalsavitriseva.org/logo.png" />
     <meta property="og:site_name" content="Yugal Savitri Seva Foundation" />
+    <link rel="canonical" href="https://www.yugalsavitriseva.org/" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Yugal Savitri Seva Foundation" />
     <meta name="twitter:description" content="Make a difference — support campaigns for education, healthcare, and community development." />
     <meta name="twitter:image" content="https://www.yugalsavitriseva.org/logo.png" />
     <title>Yugal Savitri Seva Foundation</title>
+  <!-- Kick off the home page's critical API calls in parallel with JS download/
+       parse instead of after React mounts — saves a full round trip on the
+       hero (LCP) content. Same-origin fetches, so no crossorigin attribute. -->
+  <link rel="preload" as="fetch" href="/api/public/home" crossorigin="anonymous" />
+  <link rel="preload" as="fetch" href="/api/public/hero-panel" crossorigin="anonymous" />
+  <link rel="preload" as="fetch" href="/api/campaigns/featured" crossorigin="anonymous" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <!-- Load fonts without blocking first paint: fetch as a preload, then promote to
+       a stylesheet on load. display=swap already shows fallback text immediately. -->
+  <link rel="preload" as="style"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap"
+    onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" />
+  </noscript>
   </head>
   <body>
     <div id="root"></div>

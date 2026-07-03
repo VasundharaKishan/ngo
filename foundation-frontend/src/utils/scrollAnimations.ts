@@ -46,6 +46,12 @@ if (typeof window !== 'undefined') {
   }
 }
 
+/** Test-only: drop the cached observer so the next call creates a fresh one. */
+export function __resetScrollObserverForTests() {
+  sharedObserver?.disconnect();
+  sharedObserver = null;
+}
+
 export function refreshScrollAnimations() {
   const observer = getObserver();
   if (!observer) return;

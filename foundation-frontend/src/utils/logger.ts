@@ -15,14 +15,14 @@ function formatArgs(context: string | undefined, args: unknown[]): unknown[] {
 export const logger = {
   /** Always logs, even in production */
   error(context: string | undefined, ...args: unknown[]): void {
-    // eslint-disable-next-line no-console
+     
     console.error(...formatArgs(context, args));
   },
 
   /** Only logs in development */
   warn(context: string | undefined, ...args: unknown[]): void {
     if (isDev) {
-      // eslint-disable-next-line no-console
+       
       console.warn(...formatArgs(context, args));
     }
   },

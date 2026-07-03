@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import Home from './Home';
 import { API_BASE_URL } from '../api';
 
-vi.mock('../contexts/ConfigContext', () => ({
+vi.mock('../contexts/useConfig', () => ({
   useSiteName: () => 'Test Foundation',
   useSiteLogo: () => 'https://example.com/logo.png',
   useSiteTagline: () => 'Test tagline',

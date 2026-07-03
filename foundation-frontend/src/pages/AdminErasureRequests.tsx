@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { authFetch, API_BASE_URL } from '../api';
 import { formatDateTime } from '../utils/dateUtils';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../components/useToast';
 import logger from '../utils/logger';
 import './Donations.css';
 

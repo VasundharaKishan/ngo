@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cmsApi } from '../../cmsApi';
 import logger from '../../utils/logger';
 import './WhyDonateSection.css';
@@ -11,6 +12,7 @@ interface WhyDonateSectionProps {
 }
 
 export default function WhyDonateSection({ config }: WhyDonateSectionProps) {
+  const { t } = useTranslation();
   const {
     title: configTitle
   } = config;
@@ -37,7 +39,7 @@ export default function WhyDonateSection({ config }: WhyDonateSectionProps) {
     return null;
   }
 
-  const title = configTitle || content.title || 'Why Your Donation Matters';
+  const title = configTitle || content.title || t('sections.whyTitle');
 
   return (
     <section className="why-donate" aria-labelledby="why-donate-title">
@@ -45,16 +47,16 @@ export default function WhyDonateSection({ config }: WhyDonateSectionProps) {
         <h2 id="why-donate-title" className="section-title font-display">{title}</h2>
         <div className="why-grid">
           <div className="why-card">
-            <h3>{content.card2_title || '🌍 Wide Reach'}</h3>
-            <p>{content.card2_text || 'We work across communities with a long-term vision to expand our reach responsibly wherever the need is greatest.'}</p>
+            <h3>{content.card2_title || t('sections.whyCard2Title')}</h3>
+            <p>{content.card2_text || t('sections.whyCard2Text')}</p>
           </div>
           <div className="why-card">
-            <h3>{content.card3_title || '✅ Proven Results'}</h3>
-            <p>{content.card3_text || 'Our approach is guided by research, community needs, and measurable goals as we build our impact step by step.'}</p>
+            <h3>{content.card3_title || t('sections.whyCard3Title')}</h3>
+            <p>{content.card3_text || t('sections.whyCard3Text')}</p>
           </div>
           <div className="why-card">
-            <h3>{content.card4_title || '🤝 Local Partners'}</h3>
-            <p>{content.card4_text || 'We collaborate closely with local individuals and community groups to understand real needs and deliver meaningful support.'}</p>
+            <h3>{content.card4_title || t('sections.whyCard4Title')}</h3>
+            <p>{content.card4_text || t('sections.whyCard4Text')}</p>
           </div>
         </div>
       </div>
