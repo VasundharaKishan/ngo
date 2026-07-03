@@ -41,12 +41,41 @@ async function expectNoViolations(page: import('@playwright/test').Page) {
   expect(summary, summary.join('\n')).toEqual([]);
 }
 
+// Home-page data the hero needs. CI has no backend, so every endpoint the page
+// touches must be mocked — locally these silently hit the dev backend, which is
+// exactly the hidden dependency that made this spec pass on one machine only.
+const homeSections = [
+  { id: 'hero', type: 'hero_panel', enabled: true, sortOrder: 1, configJson: '{}' },
+];
+
+const featuredCampaign = {
+  id: 'campaign-1',
+  title: 'Test Campaign',
+  category: 'Education',
+  targetAmount: 10000,
+  currentAmount: 2500,
+  currency: 'inr',
+};
+
 test.describe('Accessibility (axe-core, WCAG 2.1 A/AA)', () => {
   test.beforeEach(async ({ page }) => {
     await acceptCookieConsent(page);
     await mockRegistration(page);
     await mockDonationPresets(page);
     await mockCampaignRoutes(page, mockCampaign);
+    await page.route('**/api/public/home', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(homeSections) }),
+    );
+    await page.route('**/api/public/hero-panel', (route) => route.fulfill({ status: 204 }));
+    await page.route('**/api/campaigns/featured', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(featuredCampaign) }),
+    );
+    await page.route('**/api/public/trust-badges', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route('**/api/settings/public', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+    );
   });
 
   test('home page has no WCAG violations', async ({ page }) => {

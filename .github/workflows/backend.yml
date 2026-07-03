@@ -19,7 +19,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21  # pom targets <java.version>21</java.version>
           cache: maven
           cache-dependency-path: foundation-backend/pom.xml
 
